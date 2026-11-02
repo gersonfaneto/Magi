@@ -1,0 +1,38 @@
+#!/usr/bin/env zsh
+# Apply one or more patches to a rom, in place.
+#
+# SYNOPSIS:
+#   rompatch FILE [PATCHES...]
+#
+# DESCRIPTION:
+#   Takes ips, bps, ups, ppf, xdelta, or anything else RomM would (aps, rup,
+#   bdf), and applies them to FILE in the order given. Stops at the first that
+#   doesn't take, leaving FILE as the patches before it left it.
+#
+#   FILE has to be the raw image the patch was made against. For one packed
+#   into a chd or rvz, see to-chd and to-rvz's --patch.
+#
+# ARGUMENTS:
+#   * FILE @files
+
+setopt err_exit pipe_fail
+(( $# )) || magi.abort "Usage: rompatch FILE [PATCHES...]"
+local rom=$1 patch
+shift
+for patch in $rom "$@"; do
+  [[ -f $patch ]] || magi.abort "Not a file: $patch"
+done
+trap 'rm -f -- $rom.new' EXIT
+
+for patch in "$@"; do
+  magi.echo "Patching ${rom:t} with ${patch:t}"
+  # RomPatcher.js reads vcdiff too, but not its checksums, and not a file over
+  # 2G. xdelta3 does both. rom-patcher is ours (packages/rom-patcher.nix), on
+  # PATH via modules/shell/scripts.nix.
+  if [[ $(od -An -tx1 -N3 -- "$patch" | tr -d ' \n') == d6c3c4 ]]; then
+    magi.do -! -p xdelta xdelta3 -d -s "$rom" "${patch:a}" "$rom.new" || exit
+  else
+    magi.do rom-patcher "$rom" "${patch:a}" "$rom.new" || exit
+  fi
+  mv -- "$rom.new" "$rom"
+done

@@ -1,0 +1,11 @@
+{
+  "default": {
+    "scheme": "ink",
+    "bg": "dark"
+  },
+  "schemes": {
+    "ink": {
+      "editor": "ink"
+    }
+  }
+}
