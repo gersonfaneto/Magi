@@ -16,7 +16,7 @@ in {
     programs.direnv = {
       enable = true;
       # This deploys its init to /etc/zshrc, which runs before my .zshrc (and
-      # unconditionally), interfering with my $DUMB/$EMACS terminal guard and
+      # unconditionally), interfering with my $DUMB terminal guard and
       # p10k's instant prompt feature. I'll just load it myself.
       enableZshIntegration = false;
 

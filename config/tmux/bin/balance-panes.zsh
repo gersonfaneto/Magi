@@ -5,8 +5,7 @@
 #   balance-panes
 #
 # DESCRIPTION:
-#   Resizes all panes in the frame to be equal in width/height. Takes
-#   inspiration from `balance-windows` in Emacs.
+#   Resizes all panes in the frame to be equal in width/height.
 
 local pane
 for pane in ${(f)"$(tmux list-panes -F '#{pane_id}')"}; do

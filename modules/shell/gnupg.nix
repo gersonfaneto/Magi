@@ -39,7 +39,6 @@ in {
         else getExe pkgs.pinentry-qt
       }
       default-cache-ttl ${toString cfg.cacheTTL}
-      allow-emacs-pinentry
       allow-loopback-pinentry
     '';
   };

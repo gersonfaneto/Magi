@@ -64,12 +64,6 @@ hl.window_rule({
 })
 
 hl.window_rule({
-  name = "float-emacs-everywhere",
-  match = { initial_title = "emacs-everywhere" },
-  float = true,
-})
-
-hl.window_rule({
   name = "image-previewers",
   match = { class = "^(imv|swayimg)$" },
   float = true,

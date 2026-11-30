@@ -7,8 +7,7 @@
 # DESCRIPTION:
 #   This reads the packages I've installed through my NixOS config, compares
 #   them to what's at the latest commits of every input -- nixpkgs, but also
-#   emacs-overlay, llm-agents and the rest -- and tells what *would* change if I
-#   `magi pull`ed.
+#   llm-agents and the rest -- and tells what *would* change if I `magi pull`ed.
 #
 # OPTIONS:
 #   -H, --host HOST @hosts
@@ -32,8 +31,7 @@ let
   foreign = lib.filter (p: outside (p.meta.position or nixpkgs))
                        sys.config.environment.systemPackages;
   user = sys.config.users.users.${sys.config.user.name}.packages or [];
-  # for emacsWithPackages, which hides version on its wrapper
-  version = p: p.version or p.emacs.version or "";
+  version = p: p.version or "";
 in lib.listToAttrs
      (map (p: lib.nameValuePair (lib.getName p) (version p)) (mine ++ foreign ++ user))
 `)

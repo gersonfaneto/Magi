@@ -124,7 +124,7 @@
     (ops/check system))
   (each job jobs (fetch job))
 
-  # Through a shell, so an $EDITOR with arguments in it ("emacsclient -nw")
+  # Through a shell, so an $EDITOR with arguments in it ("vim -p")
   # works here the way it does everywhere else. $0 is named rather than blank so
   # that a complaint from the shell says who asked.
   (def code (first (run sh -c ,(string editor ` "$@"`) magi-ops-edit

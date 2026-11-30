@@ -21,8 +21,6 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     # Extras (imported directly by modules/hosts that need them)
-    emacs-overlay.url = "github:nix-community/emacs-overlay";
-    emacs-overlay.inputs.nixpkgs.follows = "nixpkgs";
     # Nightly neovim for config/nvim (vim.pack + 0.13+ APIs). Used as a
     # package, not an overlay: as an overlay it can mismatch the bundled
     # tree-sitter vendor hash when our treesitter differs from its expected.
@@ -38,14 +36,12 @@
   nixConfig = {
     extra-substituters = [
       "https://hyprland.cachix.org" # hyprland
-      "https://nix-community.cachix.org" # emacs-overlay
-      "https://emacs-ci.cachix.org" # emacs-overlay
+      "https://nix-community.cachix.org"
       "https://cache.numtide.com" # llm-agents
     ];
     extra-trusted-public-keys = [
       "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-      "emacs-ci.cachix.org-1:B5FVOrxhXXrOL0S+tQ7USrhjMT5iOPH+QN9q0NItom4="
       "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];
   };

@@ -1,7 +1,6 @@
 ## modules/editor/vim.nix
 #
-# When I'm stuck in the terminal or don't have access to Emacs, (neo)vim is my
-# go-to. I am a vimmer at heart, after all.
+# (neo)vim is my go-to editor. I am a vimmer at heart, after all.
 {
   self,
   lib,
