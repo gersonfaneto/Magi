@@ -70,7 +70,6 @@ with builtins; {
           "org.prismlauncher.PrismLauncher"
         ];
       };
-      horizon.enable = true;
       menu.enable = true;
       steam.enable = true;
       thunar.enable = true;
