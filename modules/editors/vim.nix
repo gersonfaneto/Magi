@@ -48,6 +48,10 @@ in {
       ## unwrapped nightly needs it on PATH for unnamedplus to work)
       wl-clipboard
 
+      ## Image previews (image.nvim's SIXEL backend; ghostscript renders PDFs)
+      imagemagick
+      ghostscript
+
       ## Plugin build toolchains (blink.cmp, LuaSnip, markdown-preview, molten)
       gnumake
       cargo

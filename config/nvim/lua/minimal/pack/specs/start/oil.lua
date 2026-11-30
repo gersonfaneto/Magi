@@ -112,6 +112,8 @@ return {
 
       local preview_wins = {} ---@type table<integer, integer>
       local preview_bufs = {} ---@type table<integer, integer>
+      ---@type table<integer, { path: string, width: integer, height: integer, image: table }>
+      local preview_images = {}
       local preview_debounce = 0 -- ms
       local preview_decorate_debounce = 16 -- ms
       local preview_request_last_timestamp = 0
@@ -133,6 +135,24 @@ return {
         end
       end
 
+      ---Remove the image.nvim preview rendered in `win`
+      ---@param win integer
+      local function preview_image_clear(win)
+        local entry = preview_images[win]
+        if not entry then
+          return
+        end
+        preview_images[win] = nil
+
+        local image = entry.image
+        pcall(function()
+          -- Keep image.nvim from reviving this image on the next WinResized.
+          image.window = nil
+          image.buffer = nil
+          image:clear()
+        end)
+      end
+
       ---End preview for oil window `win`
       ---Close preview window and delete preview buffer
       ---@param oil_win? integer oil window ID
@@ -141,6 +161,9 @@ return {
         oil_win = oil_win or vim.api.nvim_get_current_win()
         local preview_win = preview_wins[oil_win]
         local preview_buf = preview_bufs[oil_win]
+        if preview_win then
+          preview_image_clear(preview_win)
+        end
         if
           preview_win
           and vim.api.nvim_win_is_valid(preview_win)
@@ -228,6 +251,97 @@ return {
           vim.opt_local.statuscolumn = vim.go.statuscolumn
           vim.opt_local.winbar = vim.go.winbar
         end)
+      end
+
+      local image_extensions = {
+        'png',
+        'jpg',
+        'jpeg',
+        'gif',
+        'webp',
+        'avif',
+        'bmp',
+        'tif',
+        'tiff',
+        'svg',
+      }
+
+      ---@param path string
+      ---@return boolean
+      local function preview_is_image(path)
+        local ext = vim.fn.fnamemodify(path, ':e'):lower()
+        return vim.tbl_contains(image_extensions, ext)
+      end
+
+      ---Render `path` as an image in preview window `win`
+      ---@param win integer
+      ---@param path string
+      ---@return boolean
+      local function preview_image(win, path)
+        local ok, image_api = pcall(require, 'image')
+        if not ok then
+          return false
+        end
+
+        local buf = vim.api.nvim_win_get_buf(win)
+        local width = vim.api.nvim_win_get_width(win)
+        local height = vim.api.nvim_win_get_height(win)
+        local entry = preview_images[win]
+        if
+          entry
+          and entry.path == path
+          and entry.width == width
+          and entry.height == height
+        then
+          return true
+        end
+
+        preview_image_clear(win)
+
+        local loaded, image = pcall(image_api.from_file, path, {
+          window = win,
+          buffer = buf,
+          x = 0,
+          y = 0,
+          width = width,
+          height = height,
+          max_width_window_percentage = 100,
+          max_height_window_percentage = 100,
+        })
+        if not loaded or not image then
+          return false
+        end
+
+        -- Replace the previous text/binary preview with an empty canvas.
+        vim.treesitter.stop(buf)
+        vim.bo[buf].syntax = ''
+        vim.b[buf]._oil_preview_updated = nil
+        vim.b[buf]._oil_preview_msg_shown = nil
+        vim.b[buf]._oil_preview_syntax_bufname = nil
+
+        vim.bo[buf].modifiable = true
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, {})
+        vim.bo[buf].modified = false
+        vim.bo[buf].modifiable = false
+
+        preview_disable_win_opts(win)
+        vim.wo[win].cursorline = false
+        vim.wo[win].wrap = false
+        vim.wo[win].spell = false
+
+        local rendered = pcall(image.render, image)
+        if not rendered then
+          pcall(image.clear, image)
+          return false
+        end
+
+        preview_images[win] = {
+          path = path,
+          width = width,
+          height = height,
+          image = image,
+        }
+        return true
       end
 
       ---Colorize preview buffer with syntax highlighting, set win opts, etc.
@@ -441,6 +555,12 @@ return {
         if not path then
           return
         end
+
+        if preview_is_image(path) and preview_image(win, path) then
+          vim.b[buf]._oil_preview_updated = bufname
+          return
+        end
+        preview_image_clear(win)
 
         if vim.b[buf]._oil_preview_updated == bufname then
           return
