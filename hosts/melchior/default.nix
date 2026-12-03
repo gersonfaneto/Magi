@@ -92,6 +92,7 @@ with builtins; {
       zig.enable = true;
       rust.enable = true;
       node.enable = true;
+      java.enable = true;
       haskell.enable = true;
     };
     editors = {
@@ -124,6 +125,8 @@ with builtins; {
     modules.wm.theme.fonts.extraPackages = [
       self.packages.iosevka-minimal
     ];
+
+    modules.dev.java.jdk = pkgs.jdk25;
 
     console.keyMap = "br-abnt2";
 

@@ -49,6 +49,10 @@
       "rev": "28135b2418d7da0fa4bea48db5ec112cf3fbf58d",
       "src": "https://github.com/janet-lang/janet.vim"
     },
+    "lathe.nvim": {
+      "rev": "b9363789213b0db2e8b44011b18de68d3f646192",
+      "src": "https://github.com/ag-libs/lathe.nvim"
+    },
     "markdown-preview.nvim": {
       "rev": "a923f5fc5ba36a3b17e289dc35dc17f66d0548ee",
       "src": "https://github.com/iamcco/markdown-preview.nvim"
