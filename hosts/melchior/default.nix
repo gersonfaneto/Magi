@@ -93,6 +93,7 @@ with builtins; {
       rust.enable = true;
       node.enable = true;
       java.enable = true;
+      clojure.enable = true;
       haskell.enable = true;
     };
     editors = {
