@@ -277,10 +277,8 @@ aunique:
     - releasegroupdisambig
   bracket: []
 paths:
-  default: Albums/$first_artist/$album/${padded_tracknr} - $title
-  albumtype:single: Singles/$first_artist_singleton - $title
-  albumtype:compilation: Compilations/$album/${padded_tracknr} - $title
-  albumtype:soundtrack: Soundtracks/$album/${padded_tracknr} - $title
+  default: $first_artist - $album/$padded_tracknr - $title
+
 lastgenre:
   auto: yes
   canonical: yes
