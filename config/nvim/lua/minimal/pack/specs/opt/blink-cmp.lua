@@ -205,7 +205,16 @@ return {
             'path',
             'buffer',
           },
+          per_filetype = {
+            -- Conjure only provides completions for the filetypes it manages,
+            -- here `clojure`, see `minimal.pack.res.blink.conjure`
+            clojure = { inherit_defaults = true, 'conjure' },
+          },
           providers = {
+            conjure = {
+              name = 'Conjure',
+              module = 'minimal.pack.res.blink.conjure',
+            },
             lsp = {
               -- Don't wait for LSP completions for a long time before fallback to
               -- buffer completions
