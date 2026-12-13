@@ -37,7 +37,7 @@ with builtins; {
     wm = {
       desktop = "hyprland";
       quickshell.enable = true;
-      theme.fonts.mono = "Iosevka Minimal";
+      theme.fonts.mono = "Monaspace Krypton";
       plymouth = {
         enable = true;
         seamless = true;
@@ -93,6 +93,10 @@ with builtins; {
       java.enable = true;
       clojure.enable = true;
       haskell.enable = true;
+      php = {
+        enable = true;
+        extensions = ["xdebug"];
+      };
     };
     editors = {
       default = "nvim";
@@ -124,9 +128,12 @@ with builtins; {
   config = {pkgs, ...}: {
     modules.wm.theme.fonts.extraPackages = [
       self.packages.iosevka-minimal
+      pkgs.monaspace
     ];
 
     modules.dev.java.jdk = pkgs.jdk25;
+
+    programs.nix-ld.enable = true;
 
     console.keyMap = "br-abnt2";
 
