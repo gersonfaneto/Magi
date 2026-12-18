@@ -132,6 +132,7 @@ return {
         { '<Leader>gf', group = 'Find' },
         { '<Leader>fS', group = 'LSP' },
         { '<Leader>G', group = 'Debug' },
+        { '<Leader>j', group = 'IntelliJ' },
         { '<Leader>t', group = 'Test' },
         { '<Leader>ty', group = 'Yank' },
         { '<Leader>P', group = 'Plugin' },

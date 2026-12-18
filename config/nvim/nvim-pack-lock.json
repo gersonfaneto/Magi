@@ -45,6 +45,10 @@
       "rev": "99848daf801789dbebe2192b475eb887d375002c",
       "src": "https://github.com/HakonHarnes/img-clip.nvim"
     },
+    "intellij-lsp.nvim": {
+      "rev": "ceed046c2e058696d20c30744bb6325cb430db3f",
+      "src": "https://github.com/JetBrains/intellij-lsp.nvim"
+    },
     "janet.vim": {
       "rev": "28135b2418d7da0fa4bea48db5ec112cf3fbf58d",
       "src": "https://github.com/janet-lang/janet.vim"
