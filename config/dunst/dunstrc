@@ -1,0 +1,70 @@
+# GLYPH · dunst — notificaciones negras con borde fino, urgentes en rojo
+[global]
+    monitor = 0
+    follow = mouse
+    origin = top-right
+    offset = (18, 52)
+    width = (280, 380)
+    height = (0, 220)
+    notification_limit = 5
+    gap_size = 8
+    padding = 14
+    horizontal_padding = 18
+    text_icon_padding = 14
+    frame_width = 1
+    frame_color = "#2A2A2A"
+    separator_color = frame
+    corner_radius = 18
+    font = Space Grotesk 11
+    markup = full
+    format = "<span font='Space Mono 9' foreground='#8C8C8C'>%a</span>\n<b>%s</b>\n%b"
+    alignment = left
+    vertical_alignment = center
+    icon_position = left
+    min_icon_size = 32
+    max_icon_size = 48
+    progress_bar = true
+    progress_bar_height = 6
+    progress_bar_frame_width = 0
+    progress_bar_corner_radius = 3
+    progress_bar_min_width = 240
+    progress_bar_max_width = 340
+    highlight = "#F2F2F2"
+    show_age_threshold = 60
+    history_length = 30
+    mouse_left_click = do_action, close_current
+    mouse_middle_click = close_all
+    mouse_right_click = close_current
+    dmenu = rofi -dmenu -p acción -theme ~/.config/rofi/glyph.rasi
+    browser = xdg-open
+
+[urgency_low]
+    background = "#0E0E0EF2"
+    foreground = "#8C8C8C"
+    timeout = 4
+
+[urgency_normal]
+    background = "#0E0E0EF2"
+    foreground = "#F2F2F2"
+    timeout = 6
+
+[urgency_critical]
+    background = "#0E0E0EF2"
+    foreground = "#F2F2F2"
+    frame_color = "#D71921"
+    highlight = "#D71921"
+    timeout = 0
+
+# avisos de volumen/brillo: compactos, abajo al centro (como los del borde en Glyph)
+[osd]
+    appname = osd
+    format = "<span font='Space Mono 10'>%s</span>"
+    timeout = 1.5
+    history_ignore = yes
+
+# GLYPH · todas las notificaciones se muestran en la isla dinámica (panels.py · Island), no en la esquina.
+# dunst sigue siendo el servidor: las guarda en el historial (Quick, Super+N) y la isla las recibe por este script.
+[glyph_island]
+    appname = "*"
+    skip_display = yes
+    script = ~/.config/glyph/island-notify.sh

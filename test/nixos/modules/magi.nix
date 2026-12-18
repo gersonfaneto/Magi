@@ -80,21 +80,14 @@ in {
   };
 
   # The point of the list: an area fires only if this host enables it. The WM's
-  # dir comes from magi.desktop, which a tty hasn't got; config/dms/hooks
-  # existing on disk proves nothing.
+  # dir comes from magi.desktop, which a tty hasn't got.
   testHookPathsFollowEnabledAreas = {
     expr = {
-      hypr = hasPath presets.hyprland "config/hypr/hooks";
-      # dms = hasPath presets.hyprland "config/dms/hooks";
-      # dmsOn = hasPath (evalConfig [{
-      #   modules.wm.desktop = "hyprland";
-      #   modules.wm.dms.enable = true;
-      # }]) "config/dms/hooks";
-      headless = hasPath presets.bare "config/hypr/hooks";
+      i3 = hasPath presets.i3 "config/i3/hooks";
+      headless = hasPath presets.bare "config/i3/hooks";
     };
     expected = {
-      # dms = false; dmsOn = true;
-      hypr = true;
+      i3 = true;
       headless = false;
     };
   };
@@ -137,11 +130,11 @@ in {
   # tells you which option to set.
   testDesktopIsPublishedToInfo = {
     expr = {
-      hyprland = presets.hyprland.magi.info.desktop;
+      i3 = presets.i3.magi.info.desktop;
       headless = bare.magi.info.desktop;
     };
     expected = {
-      hyprland = "hyprland";
+      i3 = "i3";
       headless = null;
     };
   };

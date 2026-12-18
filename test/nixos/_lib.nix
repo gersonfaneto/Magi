@@ -6,8 +6,8 @@
 # an attrset in nixpkgs' lib.runTests shape:
 #
 #   { evalConfig, ... }: {
-#     testHyprlandEnablesQt = {
-#       expr = (evalConfig [{ modules.wm.desktop = "hyprland"; }]).qt.enable;
+#     testI3StartsX11 = {
+#       expr = (evalConfig [{ modules.wm.desktop = "i3"; }]).services.xserver.enable;
 #       expected = true;
 #     };
 #   }
@@ -157,7 +157,7 @@ in rec {
     # The bare system whole, for the options a suite reads declarations off.
     nixos = evalModules' (mkMagi {}) [];
     bare = presets.nixos.config;
-    hyprland = evalConfig [{modules.wm.desktop = "hyprland";}];
+    i3 = evalConfig [{modules.wm.desktop = "i3";}];
 
     # Every host in hosts/, evaluated.
     hosts = mapAttrs evalHost hosts;

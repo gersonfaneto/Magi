@@ -56,8 +56,9 @@ only if it has default.nix; default.nix/flake.nix are never modules.
   library in `lib/magi/` (`(use magi)`). A script's header comment is its help
   text *and* the zsh completion source (lib/magi/docs.janet), so new
   subcommands need SYNOPSIS:/OPTIONS:/ARGUMENTS: sections or the magi suite fails.
-- `config/` — dotfile trees modules link onto systems. Hyprland's config is
-  Lua: `config/hypr/hyprland.lua` + `lib/*.lua`, not a hyprland.conf.
+- `config/` — dotfile trees modules link onto systems. The desktop is GLYPH:
+  i3's config is plain text (`config/i3/config` + shell/python scripts) and its
+  panels are the Python/GTK daemon in `config/glyph/panels.py`.
 
 ## The two path trees
 
@@ -86,17 +87,15 @@ absolute and outside the store.
 
 ## Gotchas
 
-- `nixpkgs` is our own `nixos-unstable` pin. Hyprland builds against its own
-  pin and its cachix, so don't re-add `nixpkgs.follows = "hyprland/nixpkgs"`
-  (see README's "Updating" for the bump workflow).
+- `nixpkgs` is our own `nixos-unstable` pin; `magi pull`/`magi sup` handle bumps
+  (see README's "Updating").
 - Never edit generated files: `config/claude/data/refs/*` (built by
-  config/claude/scripts/ensure-reference-\*.zsh), and `*.meta.lua` LSP stubs
-  (symlinked by modules/wm/hyprland).
+  config/claude/scripts/ensure-reference-\*.zsh).
 - `magi ops` refuses to run except on workstation hosts.
 - hlissner/dotfiles, Gakuseei/Ricelin and Bekaboo/dot are reference material
   only: the local history is squashed and shares no merge base with any of
   them, so cherry-pick files by hand and never merge. The `hlissner` remote is
   fetch-only for that; `upstream` is no longer a thing here.
 - install.zsh clones github:gersonfaneto/Magi (this checkout).
-- Offline doc mirrors (nix/nixos options, hyprland, janet): see
+- Offline doc mirrors (nix/nixos options, janet): see
   config/claude/CLAUDE.md and config/claude/data/refs/README.md — grep first.

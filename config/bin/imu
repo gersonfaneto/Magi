@@ -30,13 +30,8 @@ usage() {
   exit 0
 }
 
-# Magi is a Wayland/Hyprland desktop, where wl-clipboard stands in for xclip
-# (which the upstream script assumed).
+# Magi runs i3 on X11, so xclip is the clipboard.
 copy_image_to_clipboard() {
-  if [[ ${XDG_SESSION_TYPE:-} == wayland ]] && command -v wl-copy >/dev/null; then
-    wl-copy --type image/png <"$1"
-    return
-  fi
   xclip -i -selection clipboard -t image/png "$1"
 }
 

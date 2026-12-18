@@ -32,8 +32,8 @@ in {
     quiet = mkOpt' bool true "Silence kernel, initrd and udev, so they don't trample the boot screen.";
 
     seamless = mkOpt' bool false ''
-      Hold the last splash frame on screen until the compositor paints over it,
-      instead of dropping back to a bare console for the second or two greetd
+      Hold the last splash frame on screen until the login manager paints over it,
+      instead of dropping back to a bare console for the second or two ly
       needs to bring the session up.
     '';
 
@@ -51,7 +51,7 @@ in {
         enable = true;
         inherit (cfg) theme themePackages logo;
         # Password prompts and status messages render in this; match the sans
-        # the desktop uses so the handoff to greetd isn't jarring.
+        # the desktop uses so the handoff to ly is not jarring.
         font = "${pkgs.fira}/share/fonts/truetype/FiraSans-Regular.ttf";
       };
 
@@ -63,7 +63,7 @@ in {
 
       # Make sure plymouth doesn't kick in on shut-down before the user session
       # is over. Giving us time to create a nice "fade out" transition (see
-      # magi-shutdown-hook in ./hyprland/default.nix).
+      # magi-shutdown-hook).
       systemd.services =
         genAttrs ["plymouth-poweroff" "plymouth-reboot" "plymouth-halt" "plymouth-kexec"]
         (_: {
@@ -72,7 +72,7 @@ in {
     }
 
     # On Nvidia cards, the transitions between initrd, plymouth, the greeter,
-    # and hyprland are *much* more visible (monitors flicker off then on). This
+    # and the desktop are *much* more visible (monitors flicker off then on). This
     # addresses the flicker between initrd and plymouth.
     (mkIf cfg.nvidia {
       boot.initrd.systemd.contents."/etc/plymouth/plymouthd.conf".source =
@@ -106,13 +106,6 @@ in {
         ];
         consoleLogLevel = 0;
       };
-
-      environment.sessionVariables.UWSM_SILENT_START = "1";
-
-      systemd.services.greetd.preStart = mkBefore ''
-        # Clear any TTY output from before this point for a clean boot.
-        printf '\033[2J\033[3J\033[H' > /dev/tty1 || true
-      '';
     })
 
     (mkIf cfg.seamless {

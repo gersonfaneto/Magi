@@ -148,8 +148,7 @@ in {
       '';
 
       # Ensures .Xauthority is written (by the display manager or X11-compatible
-      # programs) to $XDG_RUNTIME_DIR and /run/lightdm/*/, instead of $HOME.
-      services.xserver.displayManager.lightdm.extraConfig = "user-authority-in-system-dir = true\n";
+      # programs) to $XDG_RUNTIME_DIR, instead of $HOME.
       services.displayManager.generic.environment.XAUTHORITY = "$XDG_RUNTIME_DIR/xauthority";
     }
 

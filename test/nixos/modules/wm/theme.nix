@@ -1,9 +1,9 @@
 # test/nixos/modules/wm/theme.nix --- tests for modules/wm/theme.nix
 #
-# The module owns the Qt scheme, the font sets and the manifest the Quickshell
-# theme renderer reads. It rides modules.wm.desktop, so every read goes through
-# that; the manifest points at live templates, which pure eval can't open, so
-# the on-disk checks read them off the snapshot DIR stands in for.
+# The module owns the font sets, the cursor/icon names and the manifest the
+# theme renderer (config/theme/scripts/theme.py) reads. The manifest points at
+# live templates, which pure eval can't open, so the on-disk checks read them
+# off the snapshot DIR stands in for.
 {
   evalConfig,
   presets,
@@ -13,15 +13,15 @@
   ...
 }:
 with lib; let
-  desktop = modules: evalConfig ([{modules.wm.desktop = "hyprland";}] ++ modules);
-  shell = desktop [{modules.wm.quickshell.enable = true;}];
+  # The theme module no longer rides on a desktop; anything can ask for it.
+  theme = modules: evalConfig modules;
 
   # Every real host with a desktop, plus the template-bearing apps no host
   # happens to run right now.
   configs =
     filter (c: c.modules.wm.desktop != null) (attrValues presets.hosts)
     ++ [
-      (desktop [
+      (theme [
         {
           modules.shell.tmux.enable = true;
           modules.apps.term.foot.enable = true;
@@ -40,67 +40,58 @@ with lib; let
     configs
   );
 in {
-  ## The Qt scheme and the manifest.
+  ## The manifest.
 
-  testNothingIsWrittenWithoutTheDesktop = let
-    c = presets.bare;
-  in {
-    expr = {
-      qt = c.home.configFile ? "qt6ct/qt6ct.conf";
-      manifest = c.home.stateLink ? "quickshell/templates.json";
-    };
-    expected = {
-      qt = false;
-      manifest = false;
-    };
-  };
-
-  # The Quickshell renderer writes colors/quickshell.conf, so these files are
-  # what actually puts the palette on a Qt app.
-  testQtCtSelectsTheShellScheme = let
-    c = shell;
-  in {
-    expr =
-      map
-      (
-        v:
-          hasInfix "color_scheme_path=${c.home.configDir}/${v}ct/colors/quickshell.conf"
-          c.home.configFile."${v}ct/${v}ct.conf".text
-      )
-      [
-        "qt5"
-        "qt6"
-      ];
-    expected = [
-      true
-      true
-    ];
-  };
-
-  # Without the shell there is no renderer, so there is no scheme to select.
-  testQtCtIsAbsentWithoutTheShell = {
-    expr = presets.hyprland.home.configFile ? "qt6ct/qt6ct.conf";
+  # Nothing registers a template unless its module is enabled, so no manifest
+  # is written either.
+  testNoManifestWithoutTemplates = {
+    expr = presets.bare.home.stateLink ? "magi/theme/templates.json";
     expected = false;
+  };
+
+  # A host that runs the full desktop gets one.
+  testHostWithTemplatesGetsAManifest = {
+    expr = presets.hosts.melchior.home.stateLink ? "magi/theme/templates.json";
+    expected = true;
   };
 
   # apptheme.py rethemes GTK through gsettings and posts its notice through
   # gdbus; dconf alone doesn't install either binary.
   testGlibProvidesGSettings = {
-    expr = any (p: (p.pname or "") == "glib") presets.hyprland.environment.systemPackages;
+    expr = any (p: (p.pname or "") == "glib") presets.bare.environment.systemPackages;
     expected = true;
+  };
+
+  # The cursor and icon names the session exports come from the theme options.
+  testCursorAndIconsReachTheSession = let
+    c = presets.bare;
+  in {
+    expr = {
+      cursor = c.environment.sessionVariables.XCURSOR_THEME;
+      size = c.environment.sessionVariables.XCURSOR_SIZE;
+      dconf =
+        any
+        (db: (db.settings."org/gnome/desktop/interface".cursor-theme or null) == "WhiteSur-cursors")
+        c.programs.dconf.profiles.user.databases;
+    };
+    expected = {
+      cursor = "WhiteSur-cursors";
+      size = "32";
+      dconf = true;
+    };
   };
 
   # bat's base16 theme emits terminal ANSI colours, so it follows the palette
   # without a generated theme or a cache rebuild.
   testBatUsesTerminalPalette = let
-    c = desktop [{modules.shell.zsh.enable = true;}];
+    c = theme [{modules.shell.zsh.enable = true;}];
   in {
     expr = c.home.configFile."bat/config".text;
     expected = "--theme=base16\n";
   };
 
   testFzfTarget = let
-    c = desktop [{modules.shell.zsh.enable = true;}];
+    c = theme [{modules.shell.zsh.enable = true;}];
   in {
     expr = c.modules.wm.theme.files.fzf.output_path;
     expected = "${c.home.configDir}/fzf/theme.opts";
@@ -109,7 +100,7 @@ in {
   # The shell reads the same bundle as the rest of the desktop: prompt,
   # dircolors, fast-syntax-highlighting and autosuggestions.
   testZshTargets = let
-    c = desktop [{modules.shell.zsh.enable = true;}];
+    c = theme [{modules.shell.zsh.enable = true;}];
   in {
     expr = {
       p10k = c.modules.wm.theme.files."zsh-p10k".output_path;
@@ -126,7 +117,7 @@ in {
   };
 
   testTmuxTarget = let
-    c = desktop [{modules.shell.tmux.enable = true;}];
+    c = theme [{modules.shell.tmux.enable = true;}];
   in {
     expr = {
       output = c.modules.wm.theme.files.tmux.output_path;
@@ -140,7 +131,7 @@ in {
 
   # Generated config belongs in XDG directories, never in the live checkout.
   testTargetsStayOutOfCheckout = let
-    c = desktop [
+    c = theme [
       {
         modules.shell.zsh.enable = true;
         modules.shell.tmux.enable = true;
@@ -152,22 +143,22 @@ in {
   };
 
   testManifestMatchesFiles = let
-    c = desktop [
+    c = theme [
       {
         modules.wm.theme.files.example = {
-          input_path = "${dir}/theme/qtct.template.conf";
+          input_path = "${dir}/config/theme/qtct.template.conf";
           output_path = "/out";
           pre_hook = "true";
         };
       }
     ];
-    manifest = filter (f: f.name == "example") (fromJSON (readFile c.home.stateLink."quickshell/templates.json"));
+    manifest = filter (f: f.name == "example") (fromJSON (readFile c.home.stateLink."magi/theme/templates.json"));
   in {
     expr = manifest;
     expected = [
       {
         name = "example";
-        input_path = "${dir}/theme/qtct.template.conf";
+        input_path = "${dir}/config/theme/qtct.template.conf";
         output_path = "/out";
         pre_hook = "true";
         post_hook = "";
@@ -179,12 +170,12 @@ in {
 
   testExtraPackagesAppend = {
     expr = let
-      base = presets.hyprland.fonts.packages;
-      c = desktop [{modules.wm.theme.fonts.extraPackages = [pkgs.hello];}];
+      base = presets.bare.fonts.packages;
+      c = theme [{modules.wm.theme.fonts.extraPackages = [pkgs.hello];}];
     in {
       keepsDefaults = all (p: elem p c.fonts.packages) base;
       addsExtra = elem pkgs.hello c.fonts.packages;
-      emptyByDefault = presets.hyprland.modules.wm.theme.fonts.extraPackages;
+      emptyByDefault = presets.bare.modules.wm.theme.fonts.extraPackages;
     };
     expected = {
       keepsDefaults = true;
@@ -195,7 +186,7 @@ in {
 
   testPackagesReplaceDefaults = {
     expr = let
-      c = desktop [
+      c = theme [
         {
           modules.wm.theme.fonts.packages = [pkgs.hello];
         }
@@ -218,7 +209,7 @@ in {
   ## Terminal font: `terminal` rides `mono` unless overridden.
 
   testTerminalFontDefaultsToMono = {
-    expr = (desktop []).magi.info.theme.fonts.terminal;
+    expr = (evalConfig []).magi.info.theme.fonts.terminal;
     expected = {
       name = "JetBrainsMono Nerd Font";
       size = 13;
@@ -226,7 +217,7 @@ in {
   };
 
   testTerminalFontOverrides = {
-    expr = map (m: (desktop m).magi.info.theme.fonts.terminal) [
+    expr = map (m: (theme m).magi.info.theme.fonts.terminal) [
       [{modules.wm.theme.fonts.mono = "Foo";}]
       [{modules.wm.theme.fonts.terminal.name = "Bar";}]
       [{modules.wm.theme.fonts.terminal.size = 14;}]
@@ -249,7 +240,7 @@ in {
 
   testFootFontFollowsTerminalFont = {
     expr = let
-      c = desktop [
+      c = theme [
         {
           modules.apps.term.foot.enable = true;
           modules.wm.theme.fonts.terminal.name = "Bar";
@@ -284,7 +275,7 @@ in {
     names = attrNames reg.schemes;
     toneFile = name: mode: "${dir}/config/theme/themes/${name}-${mode}.toml";
     tones = name: filter (mode: builtins.pathExists (toneFile name mode)) ["dark" "light"];
-    c = presets.hyprland;
+    c = presets.bare;
   in {
     expr = {
       missing = concatMap (name: optional (tones name == []) (toneFile name "dark")) names;
@@ -294,7 +285,7 @@ in {
         names;
       links =
         concatMap
-        (name: map (mode: c.home.stateLink ? "quickshell/palettes/${name}-${mode}.json") (tones name))
+        (name: map (mode: c.home.stateLink ? "magi/theme/palettes/${name}-${mode}.json") (tones name))
         names;
     };
     expected = {

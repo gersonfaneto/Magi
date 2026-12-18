@@ -32,7 +32,7 @@ with lib; let
 
   seamless = evalConfig [
     {
-      modules.wm.desktop = "hyprland";
+      modules.wm.desktop = "i3";
       modules.wm.plymouth.enable = true;
       modules.wm.plymouth.seamless = true;
     }
@@ -94,7 +94,7 @@ in {
     };
   };
 
-  ## The handoff to greetd.
+  ## The handoff to the login manager.
 
   # systemd ignores a drop-in that sets ExecStart without clearing it first, so
   # the empty string is load-bearing, not a formatting quirk.

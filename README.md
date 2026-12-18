@@ -64,7 +64,7 @@ the pins, then prove the system still builds and tests.
 magi sup            # what upstream has that this system doesn't (read-only)
 magi sup -a         # ...every package, not just the ones that moved
 magi pull           # update every input
-magi pull nixpkgs   # ...or just one (globs work: 'hypr*', '!hyprland')
+magi pull nixpkgs   # ...or just one (globs work: 'nixos*', '!nixpkgs')
 magi pull -o nixpkgs@<rev>   # repin to a known-good revision
 ```
 
@@ -103,9 +103,8 @@ commits, refresh explicitly:
 nix flake update --refresh --accept-flake-config --flake /etc/magi
 ```
 
-`nixpkgs` is pinned to `nixos-unstable` independently of Hyprland's own pin on
-purpose; do not add `nixpkgs.follows = "hyprland/nixpkgs"`. Hyprland bumps are
-the ones most likely to need edits in `config/hypr/`.
+`nixpkgs` is pinned to `nixos-unstable`; desktop packages come from that same
+pin, so a bump is most likely to need edits in `config/i3/` or `config/glyph/`.
 
 ## Frequently asked questions
 

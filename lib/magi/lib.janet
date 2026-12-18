@@ -301,7 +301,7 @@
   # cases where it isn't set (in TTYs) and may have inconsistent names.
   (def desktop (ignore-errors (flake/info :desktop)))
   (case* desktop
-    "hyprland" :hypr
+    "i3"       :i3
     "niri"     :niri
     ["" nil]   (error "magi.desktop is not set")
     (errorf "Unrecognized desktop: %s" desktop)))

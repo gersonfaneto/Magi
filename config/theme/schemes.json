@@ -1,9 +1,12 @@
 {
   "default": {
-    "scheme": "ink",
+    "scheme": "glyph",
     "bg": "dark"
   },
   "schemes": {
+    "glyph": {
+      "editor": "ink"
+    },
     "ink": {
       "editor": "ink"
     }

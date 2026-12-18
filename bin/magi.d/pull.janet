@@ -16,7 +16,7 @@
 # EXAMPLES:
 #   magi pull
 #     Update all flakes:
-#   magi pull waybar 'hypr*'
+#   magi pull nixpkgs 'nixos*'
 #     Pull only specific inputs (globs are recognized, and a leading ! excludes):
 #   magi pull -o waybar@0b6476da32d181ee6b2cabdc5205a46a90521a75 ...
 #   magi pull -o waybar=github:aForkOf/Waybar ...

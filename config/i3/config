@@ -1,0 +1,267 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  GLYPH · i3   — versión X11 del rice Glyph (Hyprland + Quickshell) de alextenorio
+#  Negro, blanco y un solo rojo (#D71921). Mismos atajos que en Hyprland donde se puede.
+#  Super = tecla Windows. Recargar: Super+Ctrl+Alt+R
+#  Barra vertical y Home = conky (~/.config/conky/glyph); polybar no admite barras verticales.
+# ─────────────────────────────────────────────────────────────────────────────
+
+set $mod Mod4
+set $alt Mod1
+set $scripts ~/.config/i3/scripts
+
+set $term     kitty
+set $browser  firefox
+set $files    thunar
+
+# colores
+set $bg    #000000
+set $s1    #0E0E0E
+set $s2    #1A1A1A
+set $s3    #2A2A2A
+set $mute  #4A4A4A
+set $grey  #8C8C8C
+set $fg    #F2F2F2
+set $red   #D71921
+
+# letra tamaño 0: la barra de pestañas de i3 queda como una franja de 4 px (lo mínimo); las pestañas de verdad las dibuja
+# ~/.config/glyph/panels.py (TabBars) debajo de cada grupo, con margen (bar-gaps.py reserva el espacio)
+font pango:Space Grotesk 0
+
+# ── Aspecto ─────────────────────────────────────────────────────────────────
+default_border pixel 2
+default_floating_border pixel 2
+hide_edge_borders none
+gaps inner 10
+gaps outer 6
+smart_gaps off
+
+# clase                 borde   fondo   texto   indicador hijo
+# bordes: blanco en todas las ventanas y rojo "translúcido" en la enfocada (i3 no admite transparencia en
+# los bordes: es el rojo de acento mezclado al 60 % con el fondo oscuro). La franja de 4 px que i3 deja encima
+# de los grupos en pestañas va del mismo color que el borde, para que se vea como parte de él.
+set $redsoft #871419
+client.focused          $redsoft $redsoft $redsoft $redsoft $redsoft
+client.focused_inactive $fg      $fg      $fg      $fg      $fg
+client.unfocused        $fg      $fg      $fg      $fg      $fg
+client.urgent           $red    $red    $fg     $red      $red
+client.placeholder      $bg     $s1     $grey   $bg       $s1
+client.background       $bg
+
+# pestañas/apilado (equivalente a los grupos de Hyprland)
+title_align center
+for_window [class=".*"] title_format " "
+
+focus_follows_mouse yes
+mouse_warping none
+floating_modifier $mod
+tiling_drag modifier titlebar
+workspace_auto_back_and_forth no
+
+# ── Arranque ────────────────────────────────────────────────────────────────
+# teclado (distribución br-abnt2, repetición), ratón, xcape (tocar Super = lanzador), tiempos de bloqueo/apagado,
+# gaps y animaciones: los aplica ~/.config/glyph/apply.py desde session-start.sh según Prefs (Super+I)
+# monitores + fondo + barra vertical y Home (conky), en orden
+exec_always --no-startup-id sh -c "mkdir -p ~/.cache/glyph; $scripts/session-start.sh >~/.cache/glyph/session.log 2>&1"
+# picom: esperar a que muera el anterior (si no, el nuevo no arranca y te quedas sin compositor); nunca en modo juego
+exec_always --no-startup-id sh -c 'mkdir -p ~/.cache/glyph; [ -f /tmp/glyph-game-$USER ] && exit; pkill -x picom; while pgrep -x picom >/dev/null; do sleep 0.1; done; picom -b --config ~/.config/picom/picom.conf --log-file ~/.cache/glyph/picom.log'
+exec_always --no-startup-id sh -c 'pkill -x dunst; while pgrep -x dunst >/dev/null; do sleep 0.1; done; dunst'
+# autotiling: lo arranca apply.py si está activado en Prefs → WINDOWS
+exec --no-startup-id dex --autostart --environment i3
+# agente de polkit (ventana de contraseña para Shelly, montar discos…). Se compara por nombre de proceso
+# (truncado a 15 letras): con pgrep -f el propio comando contiene la ruta y siempre "lo encontraba"
+exec_always --no-startup-id sh -c 'pgrep -x polkit-gnome-au >/dev/null || exec $HOME/.local/bin/polkit-gnome-authentication-agent-1'
+exec_always --no-startup-id sh -c 'pgrep -x nm-applet >/dev/null || nm-applet'
+exec_always --no-startup-id sh -c 'pgrep -x blueman-applet >/dev/null || blueman-applet'
+exec_always --no-startup-id sh -c 'pgrep -x clipmenud >/dev/null || clipmenud'
+# bloquear antes de suspender y tras 10 min sin uso
+exec --no-startup-id xss-lock --transfer-sleep-lock -- $scripts/lock.sh
+
+# ── Lo esencial ─────────────────────────────────────────────────────────────
+bindsym $mod+F12          exec --no-startup-id $panels launcher
+# paneles Glyph (~/.config/glyph/panels.py): Quick = notificaciones y ajustes rápidos · Deck = tablero de abajo
+set $panels glyph-python ~/.config/glyph/panels.py
+bindsym $mod+n            exec --no-startup-id $panels quick
+bindsym $mod+a            exec --no-startup-id $panels quick
+bindsym $mod+i            exec --no-startup-id $panels prefs
+bindsym $mod+h            exec --no-startup-id $panels keys
+bindsym $mod+Tab          exec --no-startup-id $panels spaces
+bindsym $mod+t            exec $term
+bindsym $mod+Return       exec $term
+bindsym $mod+w            exec $browser
+bindsym $mod+e            exec $files
+bindsym $mod+q            kill
+bindsym $mod+l            exec --no-startup-id $scripts/lock.sh
+bindsym $mod+Escape       exec --no-startup-id $scripts/power.sh
+bindsym Ctrl+$alt+Delete  exec --no-startup-id $scripts/power.sh
+bindsym $mod+Shift+l      exec --no-startup-id systemctl suspend
+
+# ── Lanzador (rofi) ─────────────────────────────────────────────────────────
+# Tab dentro de rofi cambia entre apps · windows · calc
+bindsym $alt+Tab          exec --no-startup-id $scripts/launcher.sh window
+bindsym $mod+v            exec --no-startup-id env CM_LAUNCHER=rofi clipmenu -theme ~/.config/rofi/glyph.rasi -p clip
+bindsym $mod+period       exec --no-startup-id rofi -modi emoji -show emoji -theme ~/.config/rofi/glyph.rasi
+bindsym $mod+Shift+w      exec --no-startup-id $scripts/wallpaper.sh pick
+bindsym $mod+Ctrl+w       exec --no-startup-id $scripts/wallpaper.sh mode
+
+# ── Capturas y grabación ────────────────────────────────────────────────────
+bindsym Print             exec --no-startup-id flameshot gui
+bindsym $mod+Shift+s      exec --no-startup-id flameshot gui
+bindsym $mod+$alt+r       exec --no-startup-id $scripts/record.sh full audio
+bindsym Ctrl+$alt+r       exec --no-startup-id $scripts/record.sh full
+bindsym $mod+Shift+$alt+r exec --no-startup-id $scripts/record.sh area
+bindsym $mod+Shift+c      exec --no-startup-id $scripts/picker.sh
+
+# ── Ventanas ────────────────────────────────────────────────────────────────
+bindsym $mod+Left   focus left
+bindsym $mod+Right  focus right
+bindsym $mod+Up     focus up
+bindsym $mod+Down   focus down
+bindsym $mod+Shift+Left   move left
+bindsym $mod+Shift+Right  move right
+bindsym $mod+Shift+Up     move up
+bindsym $mod+Shift+Down   move down
+bindsym $mod+$alt+Left    resize shrink width 40 px
+bindsym $mod+$alt+Right   resize grow width 40 px
+bindsym $mod+$alt+Up      resize shrink height 40 px
+bindsym $mod+$alt+Down    resize grow height 40 px
+bindsym $mod+minus        resize shrink width 40 px or 4 ppt
+bindsym $mod+equal        resize grow width 40 px or 4 ppt
+bindsym $mod+f            fullscreen toggle
+bindsym $mod+$alt+space   floating toggle
+bindsym $mod+Shift+p      sticky toggle
+bindsym Ctrl+$mod+backslash move position center
+bindsym $mod+Shift+u      exec --no-startup-id xkill
+bindsym $mod+r            mode "resize"
+# Super + clic derecho y arrastrar: redimensionar la ventana bajo el ratón (mueve el borde más cercano)
+bindsym --whole-window $mod+button3 exec --no-startup-id glyph-python ~/.config/i3/scripts/mouse-resize.py
+
+mode "resize" {
+    bindsym Left  resize shrink width 20 px
+    bindsym Right resize grow width 20 px
+    bindsym Up    resize shrink height 20 px
+    bindsym Down  resize grow height 20 px
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+
+# ── Grupos (pestañas) ───────────────────────────────────────────────────────
+# Super+,  → el contenedor actual pasa a pestañas (o vuelve a mosaico)
+bindsym $mod+comma          layout toggle tabbed split
+bindsym $mod+Shift+comma    layout toggle stacking split
+# siguiente / anterior pestaña
+bindsym Ctrl+$alt+Tab       focus next sibling
+bindsym Ctrl+Shift+$alt+Tab focus prev sibling
+# Super+Ctrl+Alt+flecha → meter la ventana en el grupo de ese lado
+bindsym $mod+Ctrl+$alt+Left  move left
+bindsym $mod+Ctrl+$alt+Right move right
+bindsym $mod+Ctrl+$alt+Up    move up
+bindsym $mod+Ctrl+$alt+Down  move down
+# Super+U → sacar la ventana del grupo (la manda al nivel de arriba)
+bindsym $mod+u              exec --no-startup-id $scripts/ungroup.sh
+# dividir: la próxima ventana se abre al lado (b) o debajo (j)
+bindsym $mod+b split h
+bindsym $mod+j split v
+
+# ── Escritorios ─────────────────────────────────────────────────────────────
+set $ws1 "1"
+set $ws2 "2"
+set $ws3 "3"
+set $ws4 "4"
+set $ws5 "5"
+set $ws6 "6"
+set $ws7 "7"
+set $ws8 "8"
+set $ws9 "9"
+set $ws10 "10"
+
+# 1–10 en la única salida (eDP-1 en el portátil). Sin asignaciones por monitor:
+# i3 reparte los workspaces por la salida enfocada y todo queda en la misma.
+# i3 no admite docks laterales: el hueco de la barra conky lo reserva scripts/bar-gaps.py
+# (gap izquierdo según el monitor donde esté cada workspace, no según su número).
+
+bindsym $mod+1 workspace number $ws1
+bindsym $mod+2 workspace number $ws2
+bindsym $mod+3 workspace number $ws3
+bindsym $mod+4 workspace number $ws4
+bindsym $mod+5 workspace number $ws5
+bindsym $mod+6 workspace number $ws6
+bindsym $mod+7 workspace number $ws7
+bindsym $mod+8 workspace number $ws8
+bindsym $mod+9 workspace number $ws9
+bindsym $mod+0 workspace number $ws10
+
+bindsym $mod+$alt+1 move container to workspace number $ws1
+bindsym $mod+$alt+2 move container to workspace number $ws2
+bindsym $mod+$alt+3 move container to workspace number $ws3
+bindsym $mod+$alt+4 move container to workspace number $ws4
+bindsym $mod+$alt+5 move container to workspace number $ws5
+bindsym $mod+$alt+6 move container to workspace number $ws6
+bindsym $mod+$alt+7 move container to workspace number $ws7
+bindsym $mod+$alt+8 move container to workspace number $ws8
+bindsym $mod+$alt+9 move container to workspace number $ws9
+bindsym $mod+$alt+0 move container to workspace number $ws10
+
+bindsym Ctrl+$mod+Left   workspace prev
+bindsym Ctrl+$mod+Right  workspace next
+bindsym Ctrl+$mod+Shift+Left  move container to workspace prev; workspace prev
+bindsym Ctrl+$mod+Shift+Right move container to workspace next; workspace next
+
+# rueda: Super+rueda pasa escritorios; el scroll horizontal del mouse también (sin tecla).
+# --whole-window: funciona encima de cualquier ventana. Botones X11: 4/5 = rueda, 6/7 = horizontal
+bindsym --whole-window $mod+button4 exec --no-startup-id $scripts/ws-scroll.sh prev
+bindsym --whole-window $mod+button5 exec --no-startup-id $scripts/ws-scroll.sh next
+bindsym --whole-window button6 exec --no-startup-id $scripts/ws-scroll.sh prev
+bindsym --whole-window button7 exec --no-startup-id $scripts/ws-scroll.sh next
+
+# ── Escritorio especial (scratchpad) ────────────────────────────────────────
+# Super+S muestra/oculta el especial (btop y AudioRelay viven ahí; Spotify también si lo abres)
+bindsym $mod+s       scratchpad show
+# (quitado: Super+Alt+S escondía ventanas sin querer)
+bindsym Ctrl+Shift+Escape exec --no-startup-id $scripts/scratch.sh btop "kitty --class btop -e btop"
+# (quitado: Super+M abría Spotify)
+for_window [instance="btop"] move scratchpad, scratchpad show, resize set 1200 760, move position center
+for_window [class="Spotify"] move scratchpad, scratchpad show, resize set 1300 800, move position center
+
+# ── Multimedia y sistema ────────────────────────────────────────────────────
+bindsym XF86AudioRaiseVolume  exec --no-startup-id $scripts/osd.sh vol up
+bindsym XF86AudioLowerVolume  exec --no-startup-id $scripts/osd.sh vol down
+bindsym XF86AudioMute         exec --no-startup-id $scripts/osd.sh vol mute
+bindsym $mod+Shift+m          exec --no-startup-id $scripts/osd.sh vol mute
+bindsym XF86AudioMicMute      exec --no-startup-id $scripts/osd.sh mic mute
+bindsym XF86MonBrightnessUp   exec --no-startup-id $scripts/osd.sh bri up
+bindsym XF86MonBrightnessDown exec --no-startup-id $scripts/osd.sh bri down
+bindsym XF86AudioPlay         exec --no-startup-id playerctl play-pause
+bindsym XF86AudioNext         exec --no-startup-id playerctl next
+bindsym XF86AudioPrev         exec --no-startup-id playerctl previous
+bindsym Ctrl+$mod+space       exec --no-startup-id playerctl play-pause
+bindsym Ctrl+$mod+equal       exec --no-startup-id playerctl next
+bindsym Ctrl+$mod+minus       exec --no-startup-id playerctl previous
+bindsym Ctrl+$alt+v           exec --no-startup-id pavucontrol
+bindsym $mod+g                exec --no-startup-id $scripts/game.sh
+bindsym $mod+Shift+n          exec --no-startup-id dunstctl history-pop
+bindsym Ctrl+$mod+$alt+r      reload; restart
+
+# ── Reglas de ventanas ──────────────────────────────────────────────────────
+for_window [window_role="pop-up"]  floating enable
+for_window [window_role="dialog"]  floating enable
+for_window [window_type="dialog"]  floating enable
+for_window [class="Pavucontrol"]   floating enable, resize set 900 600, move position center
+for_window [class="Blueman-manager"] floating enable, resize set 800 560, move position center
+for_window [class="Nm-connection-editor"] floating enable
+for_window [class="flameshot"]     floating enable
+for_window [class="(?i)gnome-calculator"] floating enable
+for_window [class="glyph-cal"]     floating enable, sticky enable, border none, move position 100 px 430 px
+# bandeja de iconos de apps dentro de la barra lateral (x 31 = centrada en la barra de 92 px)
+for_window [class="stalonetray"] floating enable, sticky enable, border pixel 0
+no_focus [class="stalonetray"]
+for_window [title="Picture-in-Picture"] floating enable, sticky enable, resize set 640 360
+
+# ── Ajustes propios ─────────────────────────────────────────────────────────
+# Pon aquí lo tuyo para que no se pierda si se reemplaza este archivo
+include ~/.config/i3/user.conf
+# gaps y bordes elegidos en Prefs (Super+I); va al final para que mande sobre lo de arriba
+include ~/.config/i3/prefs.conf
+
+# AudioRelay (audio de la PC al teléfono): vive en el scratchpad; Super+Shift+A lo muestra/esconde
+for_window [class="com-azefsw-audioconnect-desktop-app-MainKt"] move scratchpad, scratchpad show, resize set 900 600, move position center
+bindsym $mod+Shift+a exec --no-startup-id ~/.config/i3/scripts/audiorelay-toggle.sh

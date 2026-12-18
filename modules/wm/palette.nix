@@ -1,10 +1,10 @@
 # modules/wm/palette.nix
 #
-# The Nix-owned palettes. The Quickshell pill, the lock, and every rendered
-# template read the bundle theme.py copies to
-# $XDG_STATE_HOME/quickshell/palettes/current.json. The Nix side builds one
-# bundle per scheme/tone from the canonical config/theme/themes/*.toml corpus,
-# so the scheme registry is the only list to edit.
+# The Nix-owned palettes. theme.py reads the bundle it copies to
+# $XDG_STATE_HOME/magi/theme/palettes/current.json, and every rendered template
+# follows it. The Nix side builds one bundle per scheme/tone from the canonical
+# config/theme/themes/*.toml corpus, so the scheme registry is the only list to
+# edit.
 {
   self,
   lib,
@@ -25,7 +25,7 @@ with self.lib; let
 
   palettes = self.packages.theme-palettes;
 in {
-  config = mkIf (config.modules.wm.desktop == "hyprland") {
+  config = {
     assertions = [
       {
         assertion = all (name: tones name != []) schemes;
@@ -34,7 +34,8 @@ in {
     ];
 
     home.stateLink = listToAttrs (
-      map (key: nameValuePair "quickshell/palettes/${key}.json" "${palettes}/${key}.json") keys
+      map (key: nameValuePair "magi/theme/palettes/${key}.json" "${palettes}/${key}.json") keys
     );
   };
 }
+

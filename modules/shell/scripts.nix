@@ -69,7 +69,7 @@ in {
   config = mkIf cfg.enable {
     # The finder stack the fzf/fugitive scripts lean on; the rest of their
     # tools (nvim, pandoc, gcc, imagemagick, ffmpeg, ghostscript, yt-dlp, tmux,
-    # lsof, notify-send, wl-clipboard, python3) ride on the modules that install
+    # lsof, notify-send, xclip, python3) ride on the modules that install
     # them. `perl`, `curl` and `rlwrap` (cht's shell mode) are not guaranteed
     # elsewhere.
     user.packages = with pkgs;

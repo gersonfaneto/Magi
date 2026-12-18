@@ -1,0 +1,47 @@
+{
+  "home": {
+    "show": false,
+    "widgets": [
+      "system",
+      "cat",
+      "player",
+      "cava",
+      "volume",
+      "ram"
+    ]
+  },
+  "deck": {
+    "clock": true,
+    "weather": true,
+    "system": true,
+    "net": true,
+    "media": true
+  },
+  "look": {
+    "animations": true
+  },
+  "windows": {
+    "inner": 30,
+    "outer": 11,
+    "border": 1,
+    "autotiling": true
+  },
+  "input": {
+    "layout": "br",
+    "mouse_speed": 0.26,
+    "natural": false,
+    "repeat_delay": 300,
+    "repeat_rate": 30
+  },
+  "idle": {
+    "lock": 10,
+    "off": 15,
+    "suspend": 0
+  },
+  "shell": {
+    "bar_24h": false,
+    "clock_24h": false,
+    "edges": true,
+    "super_tap": true
+  }
+}

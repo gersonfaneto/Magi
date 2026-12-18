@@ -5,10 +5,9 @@ alias -- -='cd -'
 
 alias :q=exit
 alias cl=clear
-# The trailing space lets the alias after sudo expand too; -A sends the
-# password prompt to the Quickshell pinentry card (modules/wm/pinentry.nix),
-# which falls back to the terminal when the shell isn't running.
-alias sudo='sudo -A '
+# The trailing space lets the alias after sudo expand too. The terminal
+# prompt is sudo's own now that the graphical pinentry card is gone.
+alias sudo='sudo '
 alias rm='rm -i'
 alias mkdir='mkdir -pv'
 alias wget='wget -c'

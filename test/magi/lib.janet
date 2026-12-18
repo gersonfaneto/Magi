@@ -29,7 +29,7 @@
   # to come from XDG_CURRENT_DESKTOP, which a tty hasn't got -- so `magi .foo`
   # over there was a janet type error rather than "command not found". A
   # desktop nobody taught me, or none at all, is an error rather than a guess.
-  (test (wm-under "hyprland") "hypr")
+  (test (wm-under "i3") "i3")
   (test (wm-under "unknown") "error")
   (test (wm-under "unset") "error"))
 

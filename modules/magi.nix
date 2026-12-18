@@ -65,7 +65,7 @@ with self.lib; let
     then null
     else
       {
-        hyprland = "hypr";
+        i3 = "i3";
         niri = "niri";
       }.${
         cfg.desktop
@@ -139,12 +139,12 @@ in {
     #
     # janet makes the LAST JANET_PATH entry :syspath and searches it ahead of
     # every other, so mine goes last and wins. magi's own libraries are the
-    # fallback behind it, there for the scripts magi dispatches to but doesn't
-    # compile in (config/menu/bin/*.janet). magi itself reads none of this; it's
-    # a quickbin and carries its libraries inside.
+    # fallback behind it, there for the scripts magi dispatches to but does not
+    # compile in. magi itself reads none of this; it is a quickbin and carries
+    # its libraries inside.
     #
     # Via /etc, not the store path: session vars are frozen at login, so a store
-    # path here keeps the menu scripts on the old libs across every `magi sync`
+    # path here keeps those scripts on the old libs across every `magi sync`
     # until I log out, while the magi they're called from moves on without them.
     # Not under /etc/magi either: that's the checkout, and setup-etc would
     # follow the link and drop this into my working tree.

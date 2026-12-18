@@ -217,7 +217,7 @@
     (put st :last-critical now))
 
   # Hold a sleep inhibitor through critical and action, so a lid close or an
-  # idle hypridle cannot suspend the machine down to zero. Release it as soon
+  # idle lock cannot suspend the machine down to zero. Release it as soon
   # as the battery recovers or AC arrives.
   (when (and (get cfg :guardSleep true)
              (or (= level :critical) (= level :action))

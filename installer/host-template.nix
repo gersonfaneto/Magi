@@ -13,7 +13,7 @@
   role,
   # "workstation" | "server"
   desktop ? null,
-  # e.g. "hyprland"; workstations only
+  # e.g. "i3"; workstations only
   networks ? [],
   hardware ? [],
   diskoConfig,

@@ -20,3 +20,7 @@
 /hosts/*
 !/hosts/melchior/
 !/hosts/README.md
+
+# Python bytecode from running the theme checks locally.
+__pycache__/
+*.pyc

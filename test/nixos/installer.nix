@@ -24,7 +24,7 @@ with lib; let
     hostName = "testbox";
     user = "gerson";
     role = "workstation";
-    desktop = "hyprland";
+    desktop = "i3";
     networks = ["ca"];
     hardware = [
       "cpu/amd"
@@ -144,7 +144,7 @@ in {
 
   testTemplateDesktop = {
     expr = host.modules.wm.desktop;
-    expected = "hyprland";
+    expected = "i3";
   };
 
   testTemplateServerOmitsWm = {

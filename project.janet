@@ -11,7 +11,6 @@
    {:url "https://github.com/andrewchambers/janet-posix-spawn.git"}
    {:url "https://github.com/andrewchambers/janet-sh.git"}
    {:url "https://github.com/janet-lang/spork.git"}
-   {:url "https://github.com/janet-lang/sqlite3.git"}
    {:url "https://github.com/ianthehenry/judge.git"}
  ])
 

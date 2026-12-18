@@ -1,7 +1,6 @@
 # modules/wm/default.nix
 #
-# Common settings shared across all supported window managers (just Hyprland for
-# now, but Niri will be next).
+# Common settings shared across all supported window managers (just i3 for now).
 {
   self,
   lib,
@@ -16,7 +15,7 @@ in {
     desktop =
       mkOpt'
       (nullOr (enum [
-        "hyprland"
+        "i3"
         # "niri"
       ]))
       null "The window manager to install. Enables modules.wm.<desktop>.";

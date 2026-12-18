@@ -15,7 +15,7 @@
 (def- desktops (magi/path :test "magi/lib.d"))
 # assets/sounds rides in by symlink, beside a stand-in freedesktop theme, so
 # inheritance doesn't hinge on what this machine has installed.
-(def- sounds (magi/path :test "magi/lib.d/hyprland/sounds"))
+(def- sounds (magi/path :test "magi/lib.d/i3/sounds"))
 (def- scripts
   (sorted (seq [file :in (os/dir (magi/path :home "bin/magi.d/wm.d"))
                 :when (string/has-suffix? ".janet" file)]
@@ -54,7 +54,7 @@
 
 (defn- play-sound [& args]
   (spit log "")
-  (def [code] (magi-wm "hyprland" "play-sound" ;args))
+  (def [code] (magi-wm "i3" "play-sound" ;args))
   [code (played (zero? code))])
 
 (defn- says? [[_ out] text] (not= nil (string/find text out)))
@@ -64,7 +64,7 @@
   # bin/magi.d/wm.d/foo.janet with no import or rule in wm.janet would only
   # exist on disk -- and _magi would still offer it, since it scans wm.d.
   (def out @"")
-  (magi/with-envvars ["XDG_DATA_HOME" (magi/path/join desktops "hyprland")]
+  (magi/with-envvars ["XDG_DATA_HOME" (magi/path/join desktops "i3")]
     ($? ,bin help --dump wm > ,out))
   (test (deep= (sorted (seq [line :in (string/split "\n" (string out))
                              :until (empty? line)]
@@ -83,9 +83,9 @@
   # Found, but silenced: nothing plays, and that's not an error.
   (test (play-sound "-w" "hush") [0 ""])
   (test (play-sound "no-such-sound") [127 ""])
-  (test (says? (magi-wm "hyprland" "play-sound") "Usage:") true)
+  (test (says? (magi-wm "i3" "play-sound") "Usage:") true)
   # Names, as they'd be passed back in, rather than files.
-  (def [code out] (magi-wm "hyprland" "play-sound" "ls"))
+  (def [code out] (magi-wm "i3" "play-sound" "ls"))
   (test code 0)
   (def names (string/split "\n" out))
   (test (truthy? (index-of "blip" names)) true)
@@ -95,10 +95,10 @@
 (deftest wm/fallback
   # Anything the table doesn't name is a script in config/$WM/bin.
   (def out @"")
-  (magi/with-envvars ["XDG_DATA_HOME" (magi/path/join desktops "hyprland")]
+  (magi/with-envvars ["XDG_DATA_HOME" (magi/path/join desktops "i3")]
     ($? ,bin which wm screencast > ,out))
   # Compared rather than pinned: judge wants a literal on the right.
-  (test (= (string/trim out) (magi/path :config "hypr/bin/screencast.zsh")) true)
+  (test (= (string/trim out) (magi/path :config "i3/bin/screencast")) true)
   # No desktop is a sentence, not a backtrace -- and doesn't take the compiled
   # commands down with it, since they never needed one.
   (test (first (magi-wm "unset" "screencast")) 127)

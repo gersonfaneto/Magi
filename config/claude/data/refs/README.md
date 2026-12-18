@@ -7,8 +7,8 @@ grep before you read: these trees are large, and the answer is usually a few
 lines of one file.
 
 ```sh
-/etc/claude-code/scripts/ensure-reference-hyprland.zsh &&
-  rg -l 'windowrule' /etc/claude-code/data/refs/hyprland/
+/etc/claude-code/scripts/ensure-reference-nixos.zsh &&
+  rg -l 'services.xserver' /etc/claude-code/data/refs/nixos/
 ```
 
 `NAME/.version` says what a tree was built from.
@@ -16,7 +16,6 @@ lines of one file.
 | Tree | Built from | Matches what's installed? |
 |---|---|---|
 | `claude-code` | code.claude.com's `llms.txt` and the pages it lists | No -- upstream's latest as of the last time the installed CLI changed version |
-| `hyprland` | wiki.hypr.land's own build for the installed version | Yes |
 | `janet` | `core-api.md`: the installed interpreter; `manual/`: janet-lang.org | `core-api.md` exactly; `manual/` is the site as of the installed version's tag date |
 | `nix` | The installed Nix's own manual | Yes |
 | `nixos` | `options.*`: the installed nixpkgs; `options-local.index`: this repo's working tree | Yes, and the working tree respectively |

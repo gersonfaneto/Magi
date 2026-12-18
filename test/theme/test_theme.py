@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 root = Path(sys.argv[1]).resolve()
-scripts = root / "config" / "hypr" / "scripts"
+scripts = root / "config" / "theme" / "scripts"
 sys.path.insert(0, str(scripts))
 
 import theme as pipeline  # noqa: E402
@@ -54,80 +54,6 @@ for name in schemes:
     if not tones[name]:
         fail(f"missing scheme: config/theme/themes/{name}-dark.toml")
 
-# Every selectable scheme needs a bundled wallpaper: theme.py applies the
-# first file in that directory on a scheme switch.
-wallpaper_root = root / "assets" / "wallpapers"
-original_wallpapers = pipeline.WALLPAPERS
-pipeline.WALLPAPERS = wallpaper_root
-try:
-    for name in schemes:
-        folder = wallpaper_root / name
-        files = sorted(
-            path
-            for path in folder.iterdir()
-            if path.is_file() and path.suffix.lower() in pipeline.WALLPAPER_SUFFIXES
-        ) if folder.is_dir() else []
-        if not files:
-            fail(f"missing theme wallpaper: {folder}")
-        elif pipeline.default_wallpaper(name) != files[0]:
-            fail(f"default wallpaper does not pick the first file: {folder}")
-finally:
-    pipeline.WALLPAPERS = original_wallpapers
-
-# Tone-aware wallpaper selection: each tone prefers its own file, and a theme
-# switch only replaces wallpapers that belong to the scheme (a manual pick is
-# left alone) unless the scheme itself changed.
-if (wallpaper_root / "ink").is_dir():
-    if pipeline.default_wallpaper("ink", "light").name != "light.png":
-        fail("light tone did not pick light.png")
-    if pipeline.default_wallpaper("ink", "dark").name != "dark.png":
-        fail("dark tone did not pick dark.png")
-
-    calls = []
-    original_run = pipeline.subprocess.run
-    original_script = pipeline.WALLPAPER_SCRIPT
-    original_current = pipeline.current_wallpaper
-    try:
-        pipeline.subprocess.run = lambda argv, **kwargs: calls.append(argv)
-        pipeline.WALLPAPER_SCRIPT = root / "config/hypr/scripts/wallpaper.sh"
-        pipeline.current_wallpaper = lambda: Path("/tmp/somewhere/manual.png")
-        pipeline.apply_theme_wallpaper("ink", "light")
-        if calls:
-            fail("a manual wallpaper was replaced on a tone change")
-        pipeline.current_wallpaper = lambda: (wallpaper_root / "ink" / "dark.png")
-        pipeline.apply_theme_wallpaper("ink", "light")
-        if not calls or calls[-1][-1] != str(wallpaper_root / "ink" / "light.png"):
-            fail("tone change did not switch to light.png")
-        calls.clear()
-        pipeline.current_wallpaper = lambda: Path("/tmp/somewhere/manual.png")
-        pipeline.apply_theme_wallpaper("ink", "dark", force=True)
-        if not calls:
-            fail("a scheme change did not force the wallpaper")
-    finally:
-        pipeline.subprocess.run = original_run
-        pipeline.WALLPAPER_SCRIPT = original_script
-        pipeline.current_wallpaper = original_current
-
-# The dot-matrix wallpapers are committed assets, so a palette edit has to
-# rerun the generator. --check re-renders them in memory and compares. The
-# greeter keeps its own copy because it cannot read the user's wallpaper.
-for out in (wallpaper_root / "ink", root / "config/quickshell/greeter/assets"):
-    wallpaper_check = subprocess.run(
-        [
-            sys.executable,
-            str(root / "assets" / "wallpapers" / "generate.py"),
-            "--themes",
-            str(root / "config/theme/themes"),
-            "--out",
-            str(out),
-            "--check",
-        ],
-        capture_output=True,
-        text=True,
-    )
-    if wallpaper_check.returncode != 0:
-        fail(wallpaper_check.stderr.strip() or f"wallpaper generator check failed: {out}")
-
 for path in templates:
     if not path.is_file():
         fail(f"missing template: {path}")
@@ -137,7 +63,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(
         [
             sys.executable,
-            str(scripts / "quickshell-palette.py"),
+            str(scripts / "palette.py"),
             "--themes",
             str(root / "config/theme/themes"),
             "--schemes",
@@ -258,8 +184,7 @@ with tempfile.TemporaryDirectory() as tmp:
         pipeline.MANIFEST = original_manifest
 
     # Old palette modes and manual controls are gone. read_flags drops them
-    # from the persisted file so the Quickshell adapter cannot keep reading a
-    # removed mode.
+    # from the persisted file so a consumer cannot keep reading a removed mode.
     original_flags = pipeline.FLAGS
     try:
         for legacy in ("static", "manual", "dynamic"):
@@ -295,7 +220,7 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             fail("source command still exists")
 
-    # The Quickshell picker reads this catalog instead of parsing TOMLs itself.
+    # `magi theme list` reads this catalog instead of parsing TOMLs itself.
     original_palettes = pipeline.PALETTES
     try:
         pipeline.PALETTES = out

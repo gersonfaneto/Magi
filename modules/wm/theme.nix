@@ -1,4 +1,9 @@
 ## modules/wm/theme.nix
+#
+# Fonts, cursor and icon names, and the palette-template manifest. The
+# renderer (config/theme/scripts/theme.py) reads the manifest and writes every
+# registered template when the palette changes; consumers register theirs
+# through modules.wm.theme.files.
 {
   self,
   lib,
@@ -9,27 +14,6 @@
 with lib;
 with self.lib; let
   cfg = config.modules.wm.theme;
-
-  fontSize = 12;
-  # Quickshell's renderer owns the palette and writes the Qt colour scheme.
-  qtScheme = "quickshell.conf";
-  # Just enough of a qt{5,6}ct config for the session palette to land. The
-  # rest of the file is qtct's own defaults and I'd rather not pin those.
-  # QFont's string form grew nine fields between Qt5 and Qt6, so `tail` --
-  # the weight and everything after it -- is all the two versions disagree on.
-  mkQtCt = dir: tail: let
-    font = name: ''"${name},${toString fontSize},-1,5,${tail}"'';
-  in ''
-     [Appearance]
-    color_scheme_path=${config.home.configDir}/${dir}/colors/${qtScheme}
-    custom_palette=true
-    icon_theme=${cfg.icons.name}
-    style=Fusion
-
-    [Fonts]
-    fixed=${font cfg.fonts.mono}
-    general=${font cfg.fonts.sans}
-  '';
 in {
   options.modules.wm.theme = with types; {
     fonts = {
@@ -66,7 +50,7 @@ in {
       name = mkOpt' str "WhiteSur-cursors" "Cursor theme, by name";
       package =
         mkOpt' package pkgs.whitesur-cursors
-        "The package shipping `name`. The greeter installs this itself.";
+        "The package shipping `name`. Must be a package, or a home link for the icons.";
       size = mkOpt' int 32 "Cursor size, in pixels";
     };
 
@@ -92,7 +76,7 @@ in {
       {} "Files the theme renderer writes when the palette changes";
   };
 
-  config = mkIf (config.modules.wm.desktop == "hyprland") (mkMerge [
+  config = mkMerge [
     {
       magi.info.theme = {
         icons = cfg.icons.name;
@@ -115,8 +99,9 @@ in {
         packages = cfg.fonts.packages ++ cfg.fonts.extraPackages;
       };
 
-      # glib is what supplies gsettings/gdbus, which apptheme.py uses to retheme
-      # GTK apps and post its backup notice. dconf alone doesn't put them on PATH.
+      # glib is what supplies gsettings/gdbus, which apptheme.py uses to
+      # retheme GTK apps and post its backup notice. dconf alone doesn't put
+      # them on PATH.
       environment.systemPackages = [pkgs.glib cfg.cursor.package] ++ cfg.icons.packages;
     }
 
@@ -142,51 +127,13 @@ in {
         GSETTINGS_SCHEMA_DIR = pkgs.glib.getSchemaPath pkgs.gsettings-desktop-schemas;
         XCURSOR_THEME = cfg.cursor.name;
         XCURSOR_SIZE = toString cfg.cursor.size;
-        HYPRCURSOR_THEME = cfg.cursor.name;
-        HYPRCURSOR_SIZE = toString cfg.cursor.size;
       };
     }
 
-    ## So Qt apps respect the session palette
-    {
-      qt = {
-        enable = true;
-        platformTheme = "qt5ct";
-      };
-      environment.sessionVariables = {
-        QT_QPA_PLATFORMTHEME = "qt5ct";
-        QT_QPA_PLATFORMTHEME_QT6 = "qt6ct";
-      };
-
-      # Picking the scheme in qt6ct used to be a once-per-machine chore, and
-      # the machine I did it on is still wearing the palette its predecessor
-      # rendered. Nix owns both configs now, so the chore is gone -- at the
-      # price of qtct's GUI no longer being able to save over them. The scheme
-      # itself is rendered by Quickshell, so only install these when it is on.
-      home.configFile = mkIf config.modules.wm.quickshell.enable {
-        "qt5ct/qt5ct.conf".text = mkQtCt "qt5ct" "50,0,0,0,0,0";
-        "qt6ct/qt6ct.conf".text = mkQtCt "qt6ct" "400,0,0,0,0,0,0,0,0,0,0,1,,0,0";
-      };
-    }
-
-    ## The Qt colour scheme is one of the renderer's outputs, so it follows the
-    ## same palette as the shell, Hyprland, foot and nvim.
-    (mkIf config.modules.wm.quickshell.enable {
-      modules.wm.theme.files = {
-        qt5ct = {
-          input_path = "${config.magi.configDir}/theme/qtct.template.conf";
-          output_path = "${config.home.configDir}/qt5ct/colors/quickshell.conf";
-        };
-        qt6ct = {
-          input_path = "${config.magi.configDir}/theme/qtct.template.conf";
-          output_path = "${config.home.configDir}/qt6ct/colors/quickshell.conf";
-        };
-      };
-    })
     ## The manifest theme.py reads. It is a state link so the renderer can
     ## watch for a rebuild without writing into the checkout.
     (mkIf (cfg.files != {}) {
-      home.stateLink."quickshell/templates.json" = "${pkgs.writeText "quickshell-templates.json" (
+      home.stateLink."magi/theme/templates.json" = "${pkgs.writeText "magi-templates.json" (
         builtins.toJSON (mapAttrsToList (name: f: {
             inherit name;
             inherit (f) input_path output_path pre_hook post_hook;
@@ -194,5 +141,5 @@ in {
           cfg.files)
       )}";
     })
-  ]);
+  ];
 }

@@ -35,20 +35,11 @@ with builtins; {
     };
 
     wm = {
-      desktop = "hyprland";
-      quickshell.enable = true;
+      desktop = "i3";
       theme.fonts.mono = "Monaspace Krypton";
       plymouth = {
         enable = true;
         seamless = true;
-      };
-      hyprland = {
-        monitors = [
-          {
-            output = "eDP-1";
-            primary = true;
-          }
-        ];
       };
     };
 
@@ -58,8 +49,7 @@ with builtins; {
     virt.docker.enable = true;
 
     apps = {
-      term.default = "foot";
-      term.foot.enable = true;
+      term.default = "kitty";
 
       flatpak = {
         enable = true;
@@ -68,7 +58,6 @@ with builtins; {
           "org.prismlauncher.PrismLauncher"
         ];
       };
-      menu.enable = true;
       steam.enable = true;
       thunar.enable = true;
 

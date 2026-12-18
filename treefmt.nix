@@ -72,13 +72,19 @@
     "*.meta.lua"
     # Vendored from upstream (see the README in each tree): keep their bytes so
     # a re-vendor stays a clean diff.
-    "config/quickshell/*"
-    "config/rishot/*"
-    "config/hypr/scripts/*"
-    "config/hypr/sound/*"
-    "config/menu/data/*"
-    # Rewritten at runtime by the Quickshell Settings surfaces, whose JS
-    # setters match on double quotes: formatting them would break the pages.
-    "config/hypr/modules/*"
+    "config/i3/*"
+    "config/glyph/*"
+    "config/conky/*"
+    "config/picom/*"
+    "config/dunst/*"
+    "config/rofi/*"
+    "config/gtk-3.0/*"
+    "config/gtk-4.0/*"
+    "config/x11/*"
+    "config/theme/scripts/*"
+    # Rewritten at runtime by the GLYPH Prefs surface, whose setters match on
+    # exact strings: formatting them would break it.
+    "config/glyph/prefs.json"
+    "config/i3/prefs.conf"
   ];
 }

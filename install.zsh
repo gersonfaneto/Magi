@@ -38,7 +38,7 @@
 #   --role ROLE
 #     workstation or server. Asked for if omitted (new hosts only).
 #   --desktop NAME
-#     Desktop for a workstation (e.g. hyprland). Asked for if omitted, empty
+#     Desktop for a workstation (e.g. i3). Asked for if omitted, empty
 #     for none (new hosts only).
 #   --networks "A B"
 #     Space-separated networks (new hosts only). Asked for if omitted.
@@ -270,7 +270,7 @@ accept-flake-config = true"
     [[ $role == workstation || $role == server ]] \
       || _diex 2 "--role '$role': workstation or server"
     if [[ $role == workstation ]] && (( ! $#o_desktop )); then
-      desktop=$(_ask_opt desktop "Desktop (hyprland, empty for none)") || exit $?
+      desktop=$(_ask_opt desktop "Desktop (i3, empty for none)") || exit $?
     fi
     (( $#o_networks )) || { networks=$(_ask_opt networks "Networks (space-separated, empty for none)") || exit $?; }
     _valid_list "$networks" "--networks"

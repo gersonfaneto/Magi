@@ -96,7 +96,7 @@
   (if sound (play-sound sound)))
 
 (defn toast [type message &named details category icon sound]
-  # The Quickshell pill owns org.freedesktop.Notifications, so notify-send
+  # dunst owns org.freedesktop.Notifications, so notify-send
   # needs no shell-specific client.
   (def argv @["notify-send" "-a" "magi"
               "-u" (if (= type :error) "critical" "normal")])

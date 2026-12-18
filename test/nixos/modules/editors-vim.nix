@@ -86,7 +86,7 @@ in {
       "clang-tools"
       "shellcheck"
       "shfmt"
-      "wl-clipboard"
+      "xclip"
       "imagemagick"
     ];
     expected = map (_: true) (lib.range 1 30);

@@ -19,11 +19,16 @@ with lib; let
 
   desktop = d: evalConfig [{modules.wm.desktop = d;}];
 
-  # Assumes programs.<desktop> is the WM's own nixpkgs module, which holds for
-  # every desktop I've considered.
+  # Assumes a desktop's nixpkgs module exposes an enable flag; i3 lives under
+  # services.xserver.windowManager instead of programs.
+  wmEnabled = c: w:
+    if w == "i3"
+    then c.services.xserver.windowManager.i3.enable
+    else c.programs.${w}.enable or false;
+
   running = c: {
     inherit (c.magi) desktop;
-    wms = filter (w: c.programs.${w}.enable or false) desktops;
+    wms = filter (wmEnabled c) desktops;
   };
 
   # Asserted by count against the bare case, never by message.

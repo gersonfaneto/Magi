@@ -1,5 +1,5 @@
 {
-  "desktop": "hyprland",
+  "desktop": "i3",
   "battery": {
     "low": 20,
     "critical": 10,

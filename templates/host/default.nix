@@ -43,17 +43,7 @@ with builtins; {
     };
 
     wm = {
-      desktop = "hyprland"; # or null for a headless machine
-      quickshell.enable = true;
-      hyprland = {
-        monitors = [
-          # At least one monitor (with primary = true) is required
-          {
-            output = "eDP-1"; # a connector, or "Make Model Serial"
-            primary = true; # home workspace opens here
-          }
-        ];
-      };
+      desktop = "i3"; # or null for a headless machine
       plymouth.enable = true;
       # theme = {
       #   fonts.mono = "Iosevka Minimal";

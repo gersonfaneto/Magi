@@ -7,18 +7,11 @@
 
   inputs = {
     # Core dependecies
-    # nixpkgs tracks nixos-unstable on its own schedule. Hyprland builds its
-    # packages against its own pin (and pushes those to hyprland.cachix), so
-    # it has nothing to gain by dictating ours; following it only made nixpkgs
-    # lag whenever its lock sat still.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     agenix.url = "github:ryantm/agenix";
     agenix.inputs.nixpkgs.follows = "nixpkgs";
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
-
-    # Desktop dependencies
-    hyprland.url = "github:hyprwm/Hyprland";
 
     # Extras (imported directly by modules/hosts that need them)
     # Nightly neovim for config/nvim (vim.pack + 0.13+ APIs). Used as a
@@ -35,12 +28,10 @@
 
   nixConfig = {
     extra-substituters = [
-      "https://hyprland.cachix.org" # hyprland
       "https://nix-community.cachix.org"
       "https://cache.numtide.com" # llm-agents
     ];
     extra-trusted-public-keys = [
-      "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];

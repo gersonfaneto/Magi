@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 # vim:ft=zsh:et:ts=2:sw=2:sts=2:
-# Print the system background mode for this Hyprland + Quickshell desktop.
+# Print the system background mode for this GLYPH desktop.
 #
 # The applied palette bundle is the source of truth: theme.py resolves the
 # selected scheme into current.json, whose tone is what every surface is
@@ -10,7 +10,7 @@
 STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
 
 bundle_bg() {
-  local palette=$STATE_HOME/quickshell/palettes/current.json
+  local palette=$STATE_HOME/magi/theme/palettes/current.json
   [[ -r $palette ]] || return 1
   command -v jq >/dev/null 2>&1 || return 1
 
@@ -23,7 +23,7 @@ bundle_bg() {
 }
 
 flags_bg() {
-  local flags=$STATE_HOME/quickshell/flags.json
+  local flags=$STATE_HOME/magi/theme/flags.json
   [[ -r $flags ]] || return 1
   command -v jq >/dev/null 2>&1 || return 1
 

@@ -1,0 +1,20 @@
+# GLYPH · bandeja de iconos de apps (Slack, ZapZap, red…) dentro de la isla de estado, abajo a la derecha del dock.
+# Horizontal; la coloca el proceso de paneles (panels.py · StatusPill) moviéndola con i3.
+background "#0E0E0E"
+icon_size 18
+slot_size 28
+vertical false
+geometry 1x1+0+0
+grow_gravity W
+icon_gravity W
+kludges force_icons_size
+window_type normal
+window_strut none
+skip_taskbar true
+sticky true
+decorations none
+transparent true
+tint_color "#0E0E0E"
+tint_level 209
+dockapp_mode none
+max_geometry 10x1

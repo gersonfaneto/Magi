@@ -15,9 +15,7 @@
 }:
 with lib; let
   # The janet libraries magi and everything it dispatches to need. Order matters:
-  # janet-sh declares posix-spawn as a dependency. sqlite3 isn't linked into magi
-  # at all -- it's here for config/menu/bin/bookmark.janet, which stays
-  # interpreted.
+  # janet-sh declares posix-spawn as a dependency.
   janetDeps = [
     (fetchFromGitHub {
       owner = "andrewchambers";
@@ -36,12 +34,6 @@ with lib; let
       repo = "spork";
       rev = "ff672b677b52c995f39b50c5f2114f79bd4e601c";
       hash = "sha256-DnsEL478BKTviCTP2N9OgrexMvbWrwpXMrIvOiWBGbM=";
-    })
-    (fetchFromGitHub {
-      owner = "janet-lang";
-      repo = "sqlite3";
-      rev = "c7a6f36affd217182bd9b0228c58d33d04361689";
-      hash = "sha256-UGIDTLdGEbOR2RjfQliH0X7SRKi271ZzrSPzrP1M7mc=";
     })
   ];
 
@@ -145,8 +137,7 @@ in rec {
 
   # Everything an interpreted `(use magi)` needs: the pinned deps, plus lib/magi
   # itself. quickbin bakes this into the binary, but the scripts magi dispatches
-  # to and doesn't compile -- config/menu/bin/*.janet, bin/lab.d/* -- have to
-  # find it on JANET_PATH.
+  # to and doesn't compile -- bin/lab.d/* -- have to find it on JANET_PATH.
   janetLibs =
     runCommand "magi-janet-libs"
     {

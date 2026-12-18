@@ -341,7 +341,7 @@ _magi() {
   # `magi` resolves these internally (see lib/magi/lib.janet)
   local _magi_root=${DOTFILES_HOME:-/etc/magi}
   local _magi_host=$HOST
-  local _magi_wm=${${(M)${(L)XDG_CURRENT_DESKTOP}:#*hyprland*}:+hypr}
+  local _magi_wm=${${(M)${(L)XDG_CURRENT_DESKTOP}:#*i3*}:+i3}
   local _magi_datadir=${XDG_DATA_HOME:-$HOME/.local/share}/magi
   # An unset $_magi_wm would collapse config/$_magi_wm/bin to config/bin, so it
   # has to drop out of the list entirely.

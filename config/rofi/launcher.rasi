@@ -1,0 +1,38 @@
+/* GLYPH · lanzador en cuadrícula (como el Launcher de Glyph): buscador en pastilla con las pestañas
+   APPS · RUN · WINDOWS · CALC a la derecha, iconos dentro de círculos y nombre debajo. Tab cambia de pestaña. */
+@import "glyph.rasi"
+configuration { show-icons: true; drun-display-format: "{name}"; }
+window { width: 880px; padding: 28px; border-radius: 40px; }
+mainbox { spacing: 22px; children: [ inputbar, listview, message ]; }
+inputbar {
+    padding: 8px 8px 8px 22px; spacing: 12px;
+    children: [ icon-search, entry, mode-switcher ];
+}
+icon-search { expand: false; filename: "search"; size: 20px; vertical-align: 0.5; }
+entry {
+    font: "Space Grotesk 15";
+    placeholder: "Buscar apps y comandos";
+}
+mode-switcher { spacing: 2px; expand: false; width: 380px; }
+button { font: "Space Mono 9"; padding: 9px 8px; border: 0; background-color: transparent; text-color: @grey; }
+button selected { background-color: @fg; text-color: #000000; }
+listview {
+    columns: 6; lines: 3; spacing: 10px; fixed-height: true; fixed-columns: true;
+    flow: horizontal; scrollbar: false;
+}
+element {
+    orientation: vertical; padding: 10px 4px; spacing: 10px; border-radius: 24px;
+    children: [ element-icon, element-text ];
+}
+element normal.normal, element alternate.normal { background-color: transparent; }
+element selected.normal { background-color: transparent; border: 0; }
+element-icon {
+    size: 44px; padding: 20px; border-radius: 50%;
+    background-color: @s2; horizontal-align: 0.5;
+}
+element selected.normal element-icon { background-color: @fg; }
+element-text {
+    font: "Space Grotesk 11"; horizontal-align: 0.5; text-color: @grey;
+    highlight: bold #FFFFFF;
+}
+element selected.normal element-text { text-color: @fg; }
