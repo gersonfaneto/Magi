@@ -209,20 +209,26 @@ end
 ---@param action string|function
 ---@param condition? fun(): boolean
 ---@param opts? vim.keymap.set.Opts
+---@param modes? string[]
 ---@return nil
-local function tmux_mapkey_fallback(key, action, condition, opts)
+local function tmux_mapkey_fallback(key, action, condition, opts, modes)
   condition = condition or tmux_mapkey_default_condition
-  require('minimal.utils.key').amend({ 'n', 'x' }, key, function(fallback)
-    if not condition() or vim.env.NVIM then
-      fallback()
-      return
-    end
-    if type(action) == 'string' then
-      tmux_exec(action)
-      return
-    end
-    action()
-  end, opts)
+  require('minimal.utils.key').amend(
+    modes or { 'n', 'x' },
+    key,
+    function(fallback)
+      if not condition() or vim.env.NVIM then
+        fallback()
+        return
+      end
+      if type(action) == 'string' then
+        tmux_exec(action)
+        return
+      end
+      action()
+    end,
+    opts
+  )
 end
 
 ---Setup keymaps and tmux variable `@is_vim`
@@ -234,15 +240,16 @@ local function setup()
   vim.g.loaded_tmux = true
 
   -- stylua: ignore start
-  tmux_mapkey_fallback('<M-h>', navigate_wrap('h'), tmux_mapkey_navigate_condition('h'), { desc = 'Go to the left window or tmux pane' })
-  tmux_mapkey_fallback('<M-j>', navigate_wrap('j'), tmux_mapkey_navigate_condition('j'), { desc = 'Go to the window below or tmux pane' })
-  tmux_mapkey_fallback('<M-k>', navigate_wrap('k'), tmux_mapkey_navigate_condition('k'), { desc = 'Go to the window above or tmux pane' })
-  tmux_mapkey_fallback('<M-l>', navigate_wrap('l'), tmux_mapkey_navigate_condition('l'), { desc = 'Go to the right window or tmux pane' })
+  local modes = { 'n', 'x', 't' }
+  tmux_mapkey_fallback('<M-h>', navigate_wrap('h'), tmux_mapkey_navigate_condition('h'), { desc = 'Go to the left window or tmux pane' }, modes)
+  tmux_mapkey_fallback('<M-j>', navigate_wrap('j'), tmux_mapkey_navigate_condition('j'), { desc = 'Go to the window below or tmux pane' }, modes)
+  tmux_mapkey_fallback('<M-k>', navigate_wrap('k'), tmux_mapkey_navigate_condition('k'), { desc = 'Go to the window above or tmux pane' }, modes)
+  tmux_mapkey_fallback('<M-l>', navigate_wrap('l'), tmux_mapkey_navigate_condition('l'), { desc = 'Go to the right window or tmux pane' }, modes)
 
-  tmux_mapkey_fallback('<M-Left>',  navigate_wrap('h'), tmux_mapkey_navigate_condition('h'), { desc = 'Go to the left window or tmux pane' })
-  tmux_mapkey_fallback('<M-Down>',  navigate_wrap('j'), tmux_mapkey_navigate_condition('j'), { desc = 'Go to the window below or tmux pane' })
-  tmux_mapkey_fallback('<M-Up>',    navigate_wrap('k'), tmux_mapkey_navigate_condition('k'), { desc = 'Go to the window above or tmux pane' })
-  tmux_mapkey_fallback('<M-Right>', navigate_wrap('l'), tmux_mapkey_navigate_condition('l'), { desc = 'Go to the right window or tmux pane' })
+  tmux_mapkey_fallback('<M-Left>',  navigate_wrap('h'), tmux_mapkey_navigate_condition('h'), { desc = 'Go to the left window or tmux pane' }, modes)
+  tmux_mapkey_fallback('<M-Down>',  navigate_wrap('j'), tmux_mapkey_navigate_condition('j'), { desc = 'Go to the window below or tmux pane' }, modes)
+  tmux_mapkey_fallback('<M-Up>',    navigate_wrap('k'), tmux_mapkey_navigate_condition('k'), { desc = 'Go to the window above or tmux pane' }, modes)
+  tmux_mapkey_fallback('<M-Right>', navigate_wrap('l'), tmux_mapkey_navigate_condition('l'), { desc = 'Go to the right window or tmux pane' }, modes)
 
   tmux_mapkey_fallback('<M-p>', 'last-pane', nil, { desc = 'Go to the previous window or tmux pane' })
   tmux_mapkey_fallback('<M-R>', 'swap-pane -U', nil, { desc = 'Rorate windows or tmux panes upwards' })

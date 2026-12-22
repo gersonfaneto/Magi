@@ -33,44 +33,52 @@ local eventignore = vim.go.eventignore
 vim.go.eventignore = 'all'
 
 local buf ---@type integer?
-local win ---@type integer?
+local ns = vim.api.nvim_create_namespace('NvimIntro')
 
----Wipe out the intro message buffer
+---Clear the intro decorations without changing buffer contents
 ---@return nil
 local function clear_intro()
   if buf and vim.api.nvim_buf_is_valid(buf) then
-    vim.api.nvim_buf_delete(buf, { force = true })
+    vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   end
 end
 
-local groupid = vim.api.nvim_create_augroup('minimal.intro', {})
+local groupid = vim.api.nvim_create_augroup('my.intro', {})
 
 vim.api.nvim_create_autocmd('UIEnter', {
   group = groupid,
   once = true,
   desc = 'Show the intro message on entering the UI.',
   callback = function()
-    ---@class minimal.intro.chunk
+    local intro_buf = vim.api.nvim_get_current_buf()
+    if
+      not should_show_intro()
+      or vim.bo[intro_buf].buftype ~= ''
+      or vim.api.nvim_buf_line_count(intro_buf) ~= 1
+      or vim.api.nvim_buf_get_lines(intro_buf, 0, 1, false)[1] ~= ''
+    then
+      disable_intro()
+      return
+    end
+    disable_intro()
+
+    ---@class my.intro.chunk
     ---@field text string
     ---@field hl string
-    ---@field len integer? byte-indexed text length
-    ---@field width integer? display width of text
 
-    ---@class minimal.intro.line
-    ---@field chunks minimal.intro.chunk[]
-    ---@field text string?
+    ---@class my.intro.line
+    ---@field chunks my.intro.chunk[]
     ---@field width integer?
-    ---@field offset integer?
 
     ---Lines of text and highlight groups to display as intro message
-    ---@type minimal.intro.line[]
+    ---@type my.intro.line[]
     local lines = {
       {
         chunks = {
           {
             text = string.format(
-              'Neovim :: %s',
-              vim.go.termguicolors and 'M Λ C R O' or 'M A C R O'
+              '%s',
+              vim.go.termguicolors and 'M I N I M Λ L' or 'M I N I M A L'
             ),
             hl = 'Normal',
           },
@@ -78,7 +86,7 @@ vim.api.nvim_create_autocmd('UIEnter', {
       },
       {
         chunks = {
-          { text = 'Editing made simple', hl = 'NonText' },
+          { text = 'by @gersonfaneto', hl = 'comment' },
         },
       },
       { chunks = {} },
@@ -90,122 +98,62 @@ vim.api.nvim_create_autocmd('UIEnter', {
             return {
               {
                 text = vim.fn.keytrans(vim.g.mapleader or '\\'),
-                hl = 'NonText',
+                hl = 'comment',
               },
               { text = ' to start', hl = 'Normal' },
             }
           end
           if random_num < 2 / 3 then
             return {
-              { text = ':h', hl = 'NonText' },
+              { text = ':h', hl = 'comment' },
               { text = ' for help', hl = 'Normal' },
             }
           end
           return {
-            { text = ':qa', hl = 'NonText' },
+            { text = ':qa', hl = 'comment' },
             { text = ' to quit', hl = 'Normal' },
           }
         end)(),
       },
     }
 
-    ---Window configuration for the intro message floating window
-    ---@type vim.api.keyset.win_config
-    local win_config = {
-      width = 0,
-      height = #lines,
-      relative = 'editor',
-      style = 'minimal',
-      focusable = false,
-      noautocmd = true,
-      zindex = 1,
-    }
-
-    ---Calculate the width, offset, concatenated text, etc.
+    local width = 0
     for _, line in ipairs(lines) do
-      line.text = ''
       line.width = 0
       for _, chunk in ipairs(line.chunks) do
-        chunk.len = #chunk.text
-        chunk.width = vim.fn.strdisplaywidth(chunk.text)
-        line.text = line.text .. chunk.text
-        line.width = line.width + chunk.width
+        line.width = line.width + vim.fn.strdisplaywidth(chunk.text)
       end
-      if line.width > win_config.width then
-        win_config.width = line.width
-      end
+      width = math.max(width, line.width)
     end
 
+    local win = vim.api.nvim_get_current_win()
+    local win_width = vim.api.nvim_win_get_width(win)
+    local row = math.floor((vim.api.nvim_win_get_height(win) - #lines) / 2)
+    local col = math.floor((win_width - width) / 2)
+    if row < 2 or col < 2 then
+      return
+    end
+
+    ---@type [string, string][][]
+    local virt_lines = {}
+    for _ = 1, row - 1 do
+      virt_lines[#virt_lines + 1] = {}
+    end
     for _, line in ipairs(lines) do
-      line.offset = math.floor((win_config.width - line.width) / 2)
-    end
-
-    -- Decide the row and col offset of the floating window,
-    -- return if no enough space
-    win_config.row =
-      math.floor((vim.go.lines - vim.go.ch - win_config.height) / 2)
-    win_config.col = math.floor((vim.go.columns - win_config.width) / 2)
-    if win_config.row < 2 or win_config.col < 2 then
-      disable_intro()
-      -- Restore &eventignore before exit
-      vim.go.eventignore = eventignore
-      return
-    end
-
-    -- Create the scratch buffer to display the intro message
-    buf = vim.api.nvim_create_buf(false, true)
-    vim.bo[buf].bufhidden = 'wipe'
-    vim.bo[buf].buftype = 'nofile'
-    vim.bo[buf].swapfile = false
-    vim.bo[buf].modifiable = true -- fix error when used with `nvim -M`
-    vim.api.nvim_buf_set_lines(
-      buf,
-      0,
-      -1,
-      false,
-      vim.tbl_map(function(line)
-        return string.rep(' ', line.offset) .. line.text
-      end, lines)
-    )
-
-    -- Apply highlight groups
-    local ns = vim.api.nvim_create_namespace('NvimIntro')
-    for linenr, line in ipairs(lines) do
-      local chunk_offset = line.offset
+      local offset = math.floor((win_width - line.width) / 2)
+      local chunks = { { string.rep(' ', offset), 'Normal' } }
       for _, chunk in ipairs(line.chunks) do
-        vim.hl.range(
-          buf,
-          ns,
-          chunk.hl,
-          { linenr - 1, chunk_offset },
-          { linenr - 1, chunk_offset + chunk.len },
-          {}
-        )
-        chunk_offset = chunk_offset + chunk.len
+        chunks[#chunks + 1] = { chunk.text, chunk.hl }
       end
+      virt_lines[#virt_lines + 1] = chunks
     end
 
-    if not should_show_intro() then
-      disable_intro()
-      clear_intro()
-      return
-    end
-
-    disable_intro()
-
-    -- Intro message buffer can be deleted by user actions before the UIEnter
-    -- event, e.g. when nvim is launched using `nvim +split`
-    if not vim.api.nvim_buf_is_valid(buf) then
-      return
-    end
-
-    win = vim.api.nvim_open_win(buf, false, win_config)
-
-    -- Using `vim.w[win]` will change global value and affect other windows
-    vim.api.nvim_win_call(win, function()
-      vim.opt_local.winhl = 'NormalFloat:Normal,Search:,Incsearch:'
-      vim.opt_local.spell = false
-    end)
+    -- Virtual lines above the first buffer line are outside the viewport.
+    buf = intro_buf
+    vim.api.nvim_buf_set_extmark(buf, ns, 0, 0, {
+      virt_lines = virt_lines,
+      virt_lines_leftcol = true,
+    })
   end,
 })
 

@@ -101,6 +101,16 @@ load.on_events(
     map({ 'x', 'n' }, '<M-Down>', '<C-w><Down>', { desc = 'Go to the window below' })
     map({ 'x', 'n' }, '<M-Up>', '<C-w><Up>', { desc = 'Go to the window above' })
     map({ 'x', 'n' }, '<M-Right>', '<C-w><Right>', { desc = 'Go to the right window' })
+
+    map('t', '<M-h>', '<C-\\><C-n><C-w><C-h>', { desc = 'Go to the left window' })
+    map('t', '<M-j>', '<C-\\><C-n><C-w><C-j>', { desc = 'Go to the window below' })
+    map('t', '<M-k>', '<C-\\><C-n><C-w><C-k>', { desc = 'Go to the window above' })
+    map('t', '<M-l>', '<C-\\><C-n><C-w><C-l>', { desc = 'Go to the right window' })
+    map('t', '<M-Left>', '<C-\\><C-n><C-w><Left>', { desc = 'Go to the left window' })
+    map('t', '<M-Down>', '<C-\\><C-n><C-w><Down>', { desc = 'Go to the window below' })
+    map('t', '<M-Up>', '<C-\\><C-n><C-w><Up>', { desc = 'Go to the window above' })
+    map('t', '<M-Right>', '<C-\\><C-n><C-w><Right>', { desc = 'Go to the right window' })
+
     map({ 'x', 'n' }, '<M-g><M-]>', '<C-w>g<C-]>', { desc = 'Split and jump to tag under cursor' })
     map({ 'x', 'n' }, '<M-g><Tab>', '<C-w>g<Tab>', { desc = 'Go to last accessed tab' })
 
