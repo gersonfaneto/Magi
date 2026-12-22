@@ -224,6 +224,53 @@ local function unify(symbols)
   return document_symbols
 end
 
+---@class minimal.winbar.sources.lsp.pending_request
+---@field client vim.lsp.Client
+---@field id? integer
+---@field canceled? boolean
+---@field done? boolean
+
+---@class minimal.winbar.sources.lsp.buf_state
+---@field token integer
+---@field active boolean
+---@field pending minimal.winbar.sources.lsp.pending_request?
+
+---@type table<integer, minimal.winbar.sources.lsp.buf_state>
+local buf_states = {}
+
+---Get the request state of a buffer
+---@param buf integer
+---@return minimal.winbar.sources.lsp.buf_state
+local function get_buf_state(buf)
+  local state = buf_states[buf]
+  if not state then
+    state = { token = 0, active = false, pending = nil }
+    buf_states[buf] = state
+  end
+  return state
+end
+
+---Cancel the pending request of a buffer
+---@param state minimal.winbar.sources.lsp.buf_state
+---@return nil
+local function cancel_pending_request(state)
+  local pending = state.pending
+  state.pending = nil
+  if pending then
+    pending.canceled = true
+    if pending.id and pending.client then
+      pending.client:cancel_request(pending.id)
+    end
+  end
+end
+
+---Refresh winbars attached to the given buffer
+---@param buf integer
+---@return nil
+local function refresh_winbars(buf)
+  utils.bar.exec('update', { buf = buf })
+end
+
 ---Update LSP symbols for given buffer
 ---Side effect: update symbol_list
 ---@param buf integer buffer handler
@@ -231,13 +278,36 @@ end
 local function update_symbols(buf, ttl)
   ttl = ttl or configs.opts.sources.lsp.request.ttl_init
   if ttl <= 0 or not vim.api.nvim_buf_is_valid(buf) then
+    local state = buf_states[buf]
+    if state then
+      state.token = state.token + 1
+      state.active = false
+      cancel_pending_request(state)
+    end
     lsp_buf_symbols[buf] = nil
     return
   end
 
-  local function defer_update()
+  local state = get_buf_state(buf)
+  -- Start a new request chain: invalidate stale callbacks/retries and cancel
+  -- previous pending request for this buffer only
+  state.token = state.token + 1
+  local token = state.token
+  state.active = true
+  cancel_pending_request(state)
+
+  ---@param current_ttl integer
+  local function retry_after(current_ttl)
     vim.defer_fn(function()
-      update_symbols(buf, ttl - 1)
+      if state.token ~= token then
+        return
+      end
+      if current_ttl - 1 <= 0 then
+        state.active = false
+        lsp_buf_symbols[buf] = nil
+        return
+      end
+      update_symbols(buf, current_ttl - 1)
     end, configs.opts.sources.lsp.request.interval)
   end
 
@@ -247,24 +317,37 @@ local function update_symbols(buf, ttl)
     method = 'textDocument/documentSymbol',
   })[1]
   if not client then
-    defer_update()
+    retry_after(ttl)
     return
   end
 
-  ---@diagnostic disable: param-type-mismatch, inject-field
-  -- Cancel previous request before making new request since
-  -- responses from outdated requests are not helpful, fix
-  -- https://github.com/Bekaboo/dropbar.nvim/issues/249
-  if client._winbar_request_id then
-    client:cancel_request(client._winbar_request_id)
-  end
+  ---@type minimal.winbar.sources.lsp.pending_request
+  local pending = { client = client }
+  state.pending = pending
 
+  ---@diagnostic disable: param-type-mismatch, inject-field
   local _, request_id = client:request(
     'textDocument/documentSymbol',
     { textDocument = vim.lsp.util.make_text_document_params(buf) },
     function(err, symbols, _)
-      if err or not symbols or vim.tbl_isempty(symbols) then
-        defer_update()
+      if state.token ~= token or pending.canceled or pending.done then
+        return
+      end
+      pending.done = true
+      if state.pending == pending then
+        state.pending = nil
+      end
+
+      if err then
+        if err.code == vim.lsp.protocol.ErrorCodes.RequestCancelled then
+          state.active = false
+          return
+        end
+        retry_after(ttl)
+        return
+      end
+      if not symbols or vim.tbl_isempty(symbols) then
+        retry_after(ttl)
         return
       end
 
@@ -292,10 +375,20 @@ local function update_symbols(buf, ttl)
         -- - https://github.com/Bekaboo/dropbar.nvim/issues/255
         return l1 < l2 or l1 == l2 and c1 < c2
       end)
+
+      state.active = false
+      refresh_winbars(buf)
     end,
     buf
   )
-  client._winbar_request_id = request_id
+  pending.id = request_id
+  if not request_id and not pending.done and not pending.canceled then
+    pending.done = true
+    if state.pending == pending then
+      state.pending = nil
+    end
+    retry_after(ttl)
+  end
   ---@diagnostic enable: param-type-mismatch, inject-field
 end
 
@@ -337,6 +430,14 @@ end
 ---Detach LSP symbol getter from buffer
 ---@param buf integer buffer handler
 local function detach(buf)
+  local state = buf_states[buf]
+  if state then
+    state.token = state.token + 1
+    state.active = false
+    cancel_pending_request(state)
+    buf_states[buf] = nil
+  end
+
   if not vim.api.nvim_buf_is_valid(buf) then
     return
   end
@@ -345,8 +446,11 @@ local function detach(buf)
     vim.api.nvim_del_autocmd(vim.b[buf].winbar_lsp_attached)
     vim.b[buf].winbar_lsp_attached = nil
     lsp_buf_symbols[buf] = nil
-    for _, winbar in pairs(_G._winbar.bars[buf]) do
-      winbar:update()
+    local bars = rawget(_G._winbar.bars, buf)
+    if bars then
+      for _, winbar in pairs(bars) do
+        winbar:update()
+      end
     end
   end
 end
@@ -402,6 +506,30 @@ local function init()
     group = groupid,
     callback = function(args)
       detach(args.buf)
+    end,
+  })
+
+  vim.api.nvim_create_autocmd('LspProgress', {
+    desc = 'Refresh winbar when LSP progress ends.',
+    group = groupid,
+    pattern = 'end',
+    callback = function(args)
+      local client_id = args.data and args.data.client_id
+      local client = client_id and vim.lsp.get_client_by_id(client_id)
+      if
+        not client
+        or not client:supports_method('textDocument/documentSymbol')
+      then
+        return
+      end
+      for buf, _ in pairs(client.attached_buffers or {}) do
+        if vim.api.nvim_buf_is_valid(buf) then
+          local state = buf_states[buf]
+          if not state or not state.active then
+            update_symbols(buf)
+          end
+        end
+      end
     end,
   })
 end

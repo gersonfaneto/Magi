@@ -78,6 +78,10 @@ function M.root(source, marker)
     end
     ::continue::
   end
+
+  if not vim.tbl_isempty(joined_markers) then
+    return fs_root(source, joined_markers)
+  end
 end
 
 ---Read file contents

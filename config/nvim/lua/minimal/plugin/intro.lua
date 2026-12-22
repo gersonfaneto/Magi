@@ -43,7 +43,7 @@ local function clear_intro()
   end
 end
 
-local groupid = vim.api.nvim_create_augroup('my.intro', {})
+local groupid = vim.api.nvim_create_augroup('minimal.intro', {})
 
 vim.api.nvim_create_autocmd('UIEnter', {
   group = groupid,
@@ -78,7 +78,8 @@ vim.api.nvim_create_autocmd('UIEnter', {
           {
             text = string.format(
               '%s',
-              vim.go.termguicolors and 'M I N I M Λ L' or 'M I N I M A L'
+              vim.go.termguicolors and 'NeoVIM :: M I N I M Λ L'
+                or 'NeoVIM :: M I N I M A L'
             ),
             hl = 'Normal',
           },

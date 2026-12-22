@@ -167,10 +167,11 @@ local function small_del(text_deleted, forward)
   -- Use `<C-g>u` to start a new change for each word deletion
   -- Use `<Left>` and `<Del>` instead of `<BS>` to delete backward
   -- to avoid deleting multiple indent backspaces in one `<BS>`
+  local deleted_chars = vim.fn.strchars(text_deleted)
   return (
     (in_cmdline and '' or '<C-g>u')
-    .. (forward and '' or string.rep('<Left>', #text_deleted))
-    .. string.rep('<Del>', #text_deleted)
+    .. (forward and '' or string.rep('<Left>', deleted_chars))
+    .. string.rep('<Del>', deleted_chars)
   )
 end
 
@@ -292,7 +293,7 @@ function M.setup()
   vim.keymap.set('!', '<M-b>', function()
     local word_before = get_word_before()
     if not str_isempty(word_before) or vim.fn.mode() == 'c' then
-      return string.rep('<Left>', #word_before)
+      return string.rep('<Left>', vim.fn.strchars(word_before))
     end
     -- No word before cursor and is in insert mode
     local current_linenr = vim.fn.line('.')
@@ -301,7 +302,10 @@ function M.setup()
     local line_str = vim.fn.getline(target_linenr) --[[@as string]]
     return (current_linenr == target_linenr and '' or '<End>')
       .. string.rep('<Up>', current_linenr - target_linenr)
-      .. string.rep('<Left>', #get_word_before(line_str, #line_str))
+      .. string.rep(
+        '<Left>',
+        vim.fn.strchars(get_word_before(line_str, #line_str))
+      )
   end, {
     expr = true,
     desc = 'Move cursor backward by word',
@@ -310,7 +314,7 @@ function M.setup()
   vim.keymap.set('!', '<M-f>', function()
     local word_after = get_word_after()
     if not str_isempty(word_after) or vim.fn.mode() == 'c' then
-      return string.rep('<Right>', #word_after)
+      return string.rep('<Right>', vim.fn.strchars(word_after))
     end
     -- No word after cursor and is in insert mode
     local current_linenr = vim.fn.line('.')
@@ -319,7 +323,7 @@ function M.setup()
     local line_str = vim.fn.getline(target_linenr) --[[@as string]]
     return (current_linenr == target_linenr and '' or '<Home>')
       .. string.rep('<Down>', target_linenr - current_linenr)
-      .. string.rep('<Right>', #get_word_after(line_str, 1))
+      .. string.rep('<Right>', vim.fn.strchars(get_word_after(line_str, 1)))
   end, {
     expr = true,
     desc = 'Move cursor forward by word',

@@ -49,7 +49,7 @@ describe('[plugin][intro]', function()
           greeting[#greeting + 1] = chunk[1]
         end
       end
-      assert.is_truthy(table.concat(greeting):find('Neovim ::', 1, true))
+      assert.is_truthy(table.concat(greeting):find('NeoVIM ::', 1, true))
       assert.are.same({ '' }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
       assert.is_false(vim.bo[buf].modified)
       assert.are.same(buffers, vim.api.nvim_list_bufs())

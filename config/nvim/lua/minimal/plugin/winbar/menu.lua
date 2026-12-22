@@ -734,6 +734,17 @@ function winbar_menu:close(restore_view)
       self.prev_menu:preview_symbol_at(self.prev_menu.prev_cursor)
     end
   end
+  -- Release updates that were held back while menus were open
+  if vim.tbl_isempty(_G._winbar.menus) then
+    for _, buf_bars in pairs(_G._winbar.bars) do
+      for _, winbar in pairs(buf_bars) do
+        if winbar.pending_update then
+          winbar.pending_update = nil
+          winbar:update()
+        end
+      end
+    end
+  end
 end
 
 ---Preview the symbol at the given position

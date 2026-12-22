@@ -95,11 +95,16 @@ end
 
 ---Delete the spinner instance and clean up resources
 function M.spinner:del()
+  if self.attached_buf then
+    self:detach(false)
+  end
   spinners[self.id] = nil -- dereference self from the lookup table
   if self.status == 'spinning' then
     self:finish()
   end
-  self.timer:close()
+  if self.timer and not self.timer:is_closing() then
+    self.timer:close()
+  end
   for key, _ in pairs(self) do
     self[key] = nil
   end
@@ -212,7 +217,7 @@ function M.spinner:attach(buf)
 
   -- Self attached to another buffer, detach first
   if self.attached_buf and self.attached_buf ~= buf then
-    self:detach()
+    self:detach(false)
   end
 
   -- Buffer have another spinner attached, detach it first
@@ -230,7 +235,7 @@ function M.spinner:attach(buf)
       once = true,
       buffer = buf,
       callback = function(args)
-        if vim.b[args.buf].spinner ~= self then
+        if vim.b[args.buf].spinner_id ~= self.id then
           return
         end
         self:detach()
@@ -245,16 +250,12 @@ function M.spinner:detach(del)
   del = del == nil or del
 
   local buf = self.attached_buf
-  if not buf or not vim.api.nvim_buf_is_valid(buf) then
-    return
+  if buf and vim.api.nvim_buf_is_valid(buf) then
+    local b = vim.b[buf]
+    if b.spinner_id == self.id then
+      b.spinner_id = nil
+    end
   end
-
-  local b = vim.b[buf]
-  if b.spinner_id ~= self.id then
-    return -- already detached
-  end
-
-  b.spinner_id = nil
   self.attached_buf = nil
   if self.attached_autocmd then
     pcall(vim.api.nvim_del_autocmd, self.attached_autocmd)

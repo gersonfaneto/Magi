@@ -474,6 +474,13 @@ function winbar:_update()
     return
   end
 
+  -- Hold back updates while a winbar menu is open, the update will be
+  -- released when the root menu is closed
+  if _G._winbar.menus and not vim.tbl_isempty(_G._winbar.menus) then
+    self.pending_update = true
+    return
+  end
+
   -- Cancel current update if is inside pick mode or is executing a macro
   if self.in_pick_mode or vim.fn.reg_executing() ~= '' then
     return
@@ -606,17 +613,25 @@ function winbar:pick(idx)
       component:swap_field('icon_hl', 'WinBarIconUIPickPivot')
     end
     self:redraw()
-    -- Read the input from user
+    -- Read the input from user, `getchar()` raises an error on interrupt
     local shortcut_read = ''
+    local ok = true
     for _ = 1, n_chars do
-      shortcut_read = shortcut_read
-        .. vim.fn.nr2char(vim.fn.getchar() --[[@as integer]])
+      local char_ok, char = pcall(vim.fn.getchar)
+      if not char_ok then
+        ok = false
+        break
+      end
+      shortcut_read = shortcut_read .. vim.fn.nr2char(char)
     end
     -- Restore the original content of each component
     for _, component in ipairs(clickables) do
       component:restore()
     end
     self:redraw()
+    if not ok then
+      return
+    end
     -- Execute the on_click callback of the component
     for i, shortcut in ipairs(shortcuts) do
       local sym = clickables[i]
