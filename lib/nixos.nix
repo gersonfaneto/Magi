@@ -181,7 +181,14 @@ with lib; rec {
           }
       );
       devShells = bySystem (system: withPkgs system {} devShells);
-      packages = bySystem (system: withPkgs system {} packages);
+      # The standalone config/nvim wrapper needs the same 0.13+ nightly as the
+      # NixOS module (vim.pack + latest APIs).
+      packages = bySystem (
+        system:
+          withPkgs system {
+            neovimNightly = self.inputs."neovim-nightly".packages.${system}.neovim;
+          } packages
+      );
       formatter =
         if treefmt == null
         then {}

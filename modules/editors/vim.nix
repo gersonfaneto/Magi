@@ -18,6 +18,7 @@ with self.lib; let
   # init, and a set VIMINIT makes nvim skip ~/.config/nvim/init.lua entirely
   # ($MYVIMRC stays empty, only plugin//after/ dirs still load).
   neovimNightly = self.inputs."neovim-nightly".packages.neovim;
+  deps = pkgs.callPackage ../../packages/_nvim-deps.nix {};
 in {
   options.modules.editors.vim = {
     enable = mkBoolOpt false;
@@ -29,67 +30,12 @@ in {
   };
 
   config = mkIf cfg.enable {
-    user.packages = with pkgs; [
-      editorconfig-core-c
-      neovimNightly
-      vim # fallback when nvim is unusable; config/vim/vimrc is Bekaboo/dot's .vimrc
-
-      ## Finder / core (fzf-lua hard-errors without fzf; fd/rg fall back to find/grep)
-      git
-      fd
-      ripgrep
-      fzf
-
-      ## For nvim-treesitter (grammars compile on demand via :TSInstall)
-      gcc
-      tree-sitter
-
-      ## Clipboard provider (stock pkgs.neovim's wrapper supplies this; the
-      ## unwrapped nightly needs it on PATH for unnamedplus to work)
-      xclip
-
-      ## Image previews (image.nvim's SIXEL backend; ghostscript renders PDFs)
-      imagemagick
-      ghostscript
-
-      ## Plugin build toolchains (blink.cmp, LuaSnip, markdown-preview, molten)
-      gnumake
-      cargo
-      rustc
-      nodejs
-      python3
-      python3Packages.pynvim
-
-      ## Config lint (config/nvim/Makefile)
-      luaPackages.luacheck
-      stylua
-
-      ## Language servers, linters and formatters (curated subset of
-      ## config/nvim/after/lsp; the rest resolve from PATH when installed)
-      bash-language-server
-      lua-language-server
-      efm-langserver
-      nil
-      nixd
-      alejandra
-      # nixd formats Nix with this (config/nvim/after/lsp/nixd.lua); alejandra
-      # is what `nix fmt` (treefmt) uses.
-      nixfmt
-      statix
-      deadnix
-      jq # deadnix JSON -> efm via jq (also used by terraform validate)
-      marksman
-      yaml-language-server
-      ruff
-      pyright
-      gopls
-      rust-analyzer
-      clang-tools
-      shellcheck
-      shfmt
-      # qmlls/qmllint/qmlformat for QML (config/nvim/after/lsp/qmlls.lua).
-      qt6.qtdeclarative
-    ];
+    user.packages =
+      [
+        neovimNightly
+        vim # fallback when nvim is unusable; config/vim/vimrc is Bekaboo/dot's .vimrc
+      ]
+      ++ deps.packages;
 
     # Symlink the whole config/nvim tree out of $XDG_CONFIG_HOME/nvim so edits
     # take effect without a rebuild. Nyx uses native vim.pack with
@@ -129,9 +75,7 @@ in {
         NVIM_NF = "1";
       })
       {
-        QML_IMPORT_PATH = concatMapStringsSep ":" (p: "${p}/lib/qt-6/qml") [
-          pkgs.qt6.qtdeclarative
-        ];
+        QML_IMPORT_PATH = deps.qmlImportPath;
       }
     ];
   };
