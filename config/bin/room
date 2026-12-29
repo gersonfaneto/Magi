@@ -71,10 +71,8 @@ fi
 cd "$DIR" || exit 0
 
 copy_to_clipboard() {
-  if [[ "${XDG_SESSION_TYPE:-}" == wayland ]] && command -v wl-copy &>/dev/null; then
+  if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v wl-copy &>/dev/null; then
     echo -n "$1" | wl-copy
-  elif command -v xclip &>/dev/null; then
-    echo -n "$1" | xclip -selection clipboard
   else
     return 1
   fi

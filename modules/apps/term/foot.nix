@@ -56,7 +56,7 @@ in {
       include=${config.home.configDir}/foot/overrides.ini
     '';
 
-    modules.wm.theme.files.foot = {
+    modules.theme.files.foot = {
       input_path = "${config.magi.configDir}/theme/foot.template.ini";
       output_path = "${config.home.configDir}/foot/theme.ini";
     };

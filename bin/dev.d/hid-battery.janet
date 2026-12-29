@@ -26,8 +26,7 @@
 #   Compx (260d), the chip in most 2.4GHz mice: a query on the vendor collection
 #   (usage page 0xFF02, report 8), answered at once by the interface that owns
 #   the mouse -- its twin advertises the same collection and never answers.
-#   These nodes are root-only unless udev tags them uaccess (see
-#   modules/wm/noctalia.nix).
+#   These nodes are root-only unless udev tags them uaccess.
 #
 # OPTIONS:
 #   -w, --watch

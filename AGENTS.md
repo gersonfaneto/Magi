@@ -42,7 +42,7 @@ flake-parts). The lib/modules.nix walkers decide what gets picked up: only
 only if it has default.nix; default.nix/flake.nix are never modules.
 
 - `hosts/<name>/default.nix` returns `{ system, imports?, modules, config, hardware }`. `modules` is config in *this flake's* option namespace
-  (profiles, wm, apps, shell, …); raw NixOS config goes in `config`/`hardware`.
+  (profiles, desktop, apps, shell, …); raw NixOS config goes in `config`/`hardware`.
 - `modules/` — NixOS modules, imported recursively by default.nix. Features
   gate themselves with `mkIf` on `modules.profiles.{role,user,networks,hardware}`
   (modules/profiles/\*); hosts just set those values.
@@ -56,9 +56,10 @@ only if it has default.nix; default.nix/flake.nix are never modules.
   library in `lib/magi/` (`(use magi)`). A script's header comment is its help
   text *and* the zsh completion source (lib/magi/docs.janet), so new
   subcommands need SYNOPSIS:/OPTIONS:/ARGUMENTS: sections or the magi suite fails.
-- `config/` — dotfile trees modules link onto systems. The desktop is GLYPH:
-  i3's config is plain text (`config/i3/config` + shell/python scripts) and its
-  panels are the Python/GTK daemon in `config/glyph/panels.py`.
+- `config/` — dotfile trees modules link onto systems. The desktop is GNOME on
+  Wayland via GDM (`modules/desktop.nix`), with Vicinae
+  (`modules/apps/vicinae.nix`) as its launcher; theme and palette code lives in
+  `modules/theme*.nix` and `config/theme/`.
 
 ## The two path trees
 

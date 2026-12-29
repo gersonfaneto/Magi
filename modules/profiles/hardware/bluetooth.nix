@@ -19,8 +19,8 @@ with self.lib;
     # registers one in interactive mode (client/main.c skips registration
     # whenever commands are passed as arguments). With no agent, every pairing
     # that needs a confirmation fails with "No agent available for request
-    # type 2" -- both the pill's non-interactive `bluetoothctl pair` and a
-    # device bonding on its own. Keep a just-works agent alive for the session;
+    # type 2" -- both a non-interactive `bluetoothctl pair` and a device
+    # bonding on its own. Keep a just-works agent alive for the session;
     # NoInputNoOutput because there is no passkey dialog to answer.
     systemd.user.services.bluetooth-agent = {
       description = "Bluetooth pairing agent";

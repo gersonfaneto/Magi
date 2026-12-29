@@ -16,11 +16,21 @@
 [user]
   name = Gerson Ferreira
   email = gersonfaneto.dev@gmail.com
-  signingkey = 42F43BE449F355B6
+  signingkey = ~/.ssh/id_ed25519.pub
+
+[gpg]
+  format = ssh
+
+[gpg "ssh"]
+  allowedSignersFile = ~/.ssh/allowed_signers
+
+[tag]
+  verbose = true
+  gpgsign = true
 
 [commit]
   verbose = true
-  gpgSign = true
+  gpgsign = true
 
 [core]
   autocrlf = input

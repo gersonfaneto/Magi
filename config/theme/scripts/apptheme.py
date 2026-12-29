@@ -42,8 +42,8 @@ def current_bundle():
         return None
 
 
-def active_palette(pill):
-    return current_bundle() or pill
+def active_palette(fallback):
+    return current_bundle() or fallback
 
 
 def gget(key):
@@ -171,7 +171,7 @@ def enable_apps():
 
 
 def remind_backups():
-    """The first apply can run at login before the pill owns the notification bus, so the toast retries until it lands."""
+    """The first apply can run at login before the notification service is up, so the toast retries until it lands."""
     f = STATE / "apptheme.json"
     state = json.loads(f.read_text())
     if state.get("backups") and not state.get("notified") and notify(
@@ -258,10 +258,10 @@ def disable_apps():
     (STATE / "apptheme.json").unlink(missing_ok=True)
 
 
-def sync_apps(pill):
+def sync_apps(fallback):
     try:
         with apps_lock():
-            apply_apps(active_palette(pill))
+            apply_apps(active_palette(fallback))
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"apptheme: app theme skipped: {exc}", file=sys.stderr)
 

@@ -10,7 +10,7 @@
   fzf,
   gcc,
   tree-sitter,
-  xclip,
+  wl-clipboard,
   imagemagick,
   ghostscript,
   gnumake,
@@ -56,8 +56,8 @@
     tree-sitter
 
     ## Clipboard provider (stock pkgs.neovim's wrapper supplies this; the
-    ## unwrapped nightly needs it on PATH for unnamedplus to work)
-    xclip
+    ## unwrapped nightly needs it on PATH for unnamedplus to work on Wayland)
+    wl-clipboard
 
     ## Image previews (image.nvim's SIXEL backend; ghostscript renders PDFs)
     imagemagick

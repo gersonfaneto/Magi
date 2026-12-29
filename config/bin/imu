@@ -3,8 +3,7 @@
 # Image manipulation utility: imagemagick one-liners behind short verbs.
 
 local program=${0:t}
-local NOTIFYCMD
-NOTIFYCMD=$(command -v dunstify 2>/dev/null || command -v notify-send 2>/dev/null)
+local NOTIFYCMD=notify-send
 
 usage() {
   echo "$program - image manipulation utility"
@@ -30,9 +29,9 @@ usage() {
   exit 0
 }
 
-# Magi runs i3 on X11, so xclip is the clipboard.
+# GNOME runs on Wayland, so wl-copy is the clipboard.
 copy_image_to_clipboard() {
-  xclip -i -selection clipboard -t image/png "$1"
+  wl-copy --type image/png < "$1"
 }
 
 into_png() {

@@ -6,8 +6,8 @@
 #
 # DESCRIPTION:
 #   Triggers the on-reload hook, which restarts or reloads whatever the active
-#   host and window manager have registered for it. Given an AREA, only that
-#   area's handler is triggered (see magi hook).
+#   host and desktop have registered for it. Given an AREA, only that area's
+#   handler is triggered (see magi hook).
 #
 # ARGUMENTS:
 #   1 AREA @hook-areas

@@ -34,14 +34,8 @@ with builtins; {
       ];
     };
 
-    wm = {
-      desktop = "i3";
-      theme.fonts.mono = "Monaspace Krypton";
-      plymouth = {
-        enable = true;
-        seamless = true;
-      };
-    };
+    desktop.enable = true;
+    theme.fonts.mono = "Monaspace Krypton";
 
     ai.enable = true;
     ai.opencode.enable = true;
@@ -50,12 +44,15 @@ with builtins; {
 
     apps = {
       term.default = "kitty";
+      term.kitty.enable = true;
+      term.foot.enable = true;
+
+      vicinae.enable = true;
 
       flatpak = {
         enable = true;
         ensure = [
           "org.kde.okular"
-          "org.prismlauncher.PrismLauncher"
         ];
       };
       steam.enable = true;
@@ -63,7 +60,8 @@ with builtins; {
 
       libreoffice.enable = true;
 
-      browsers.default = "chromium";
+      browsers.default = "helium";
+      browsers.helium.enable = true;
       browsers.chromium.enable = true;
       browsers.firefox.enable = true;
 
@@ -87,6 +85,7 @@ with builtins; {
         extensions = ["xdebug"];
       };
     };
+    games.prism.enable = true;
     editors = {
       default = "nvim";
       vim.enable = true;
@@ -110,12 +109,16 @@ with builtins; {
     };
     system = {
       utils.enable = true;
+      plymouth = {
+        enable = true;
+        seamless = true;
+      };
     };
   };
 
   ## Local config
   config = {pkgs, ...}: {
-    modules.wm.theme.fonts.extraPackages = [
+    modules.theme.fonts.extraPackages = [
       self.packages.iosevka-minimal
       pkgs.monaspace
     ];
@@ -125,11 +128,6 @@ with builtins; {
     programs.nix-ld.enable = true;
 
     console.keyMap = "br-abnt2";
-
-    services.xserver.xkb = {
-      layout = "br";
-      variant = "thinkpad";
-    };
 
     # Tapping the power button should do nothing.
     services.logind.settings.Login.HandlePowerKey = "ignore";

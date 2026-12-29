@@ -187,7 +187,8 @@ with lib; rec {
         system:
           withPkgs system {
             neovimNightly = self.inputs."neovim-nightly".packages.${system}.neovim;
-          } packages
+          }
+          packages
       );
       formatter =
         if treefmt == null

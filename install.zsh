@@ -38,8 +38,8 @@
 #   --role ROLE
 #     workstation or server. Asked for if omitted (new hosts only).
 #   --desktop NAME
-#     Desktop for a workstation (e.g. i3). Asked for if omitted, empty
-#     for none (new hosts only).
+#     Desktop for a workstation (gnome, or empty for none). Asked for if
+#     omitted (new hosts only).
 #   --networks "A B"
 #     Space-separated networks (new hosts only). Asked for if omitted.
 #   --hardware "A B"
@@ -269,8 +269,10 @@ accept-flake-config = true"
     fi
     [[ $role == workstation || $role == server ]] \
       || _diex 2 "--role '$role': workstation or server"
+    [[ -z $desktop || $desktop == gnome ]] \
+      || _diex 2 "--desktop '$desktop': gnome (or empty for none)"
     if [[ $role == workstation ]] && (( ! $#o_desktop )); then
-      desktop=$(_ask_opt desktop "Desktop (i3, empty for none)") || exit $?
+      desktop=$(_ask_opt desktop "Desktop (gnome, empty for none)") || exit $?
     fi
     (( $#o_networks )) || { networks=$(_ask_opt networks "Networks (space-separated, empty for none)") || exit $?; }
     _valid_list "$networks" "--networks"

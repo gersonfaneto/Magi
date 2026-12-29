@@ -19,8 +19,8 @@ in {
     expected = true;
   };
 
-  # Without this, the pill's `bluetoothctl pair` (and any device bonding on
-  # its own) has no agent to confirm the passkey with.
+  # Without this, a non-interactive `bluetoothctl pair` (and any device bonding
+  # on its own) has no agent to confirm the passkey with.
   testPairingAgentRunsForTheSession = {
     expr = {
       wantedBy = agent.wantedBy;

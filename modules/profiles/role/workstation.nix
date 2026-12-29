@@ -93,8 +93,8 @@ with self.lib;
       services.openssh.startWhenNeeded = true;
     })
 
-    # modules/wm/i3/default.nix turns on power-profiles-daemon. This reverts to
-    # the balanced profile on each startup, in case a bar widget changed it.
+    # The GNOME desktop turns on power-profiles-daemon. This reverts to
+    # the balanced profile on each startup, in case something changed it.
     (mkIf config.services.power-profiles-daemon.enable {
       # `balanced` defers to amd-pstate's firmware (full boost under load, actual
       # clock down at idle), which is superior to `performance`, which parks EPP

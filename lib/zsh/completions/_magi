@@ -341,8 +341,10 @@ _magi() {
   # `magi` resolves these internally (see lib/magi/lib.janet)
   local _magi_root=${DOTFILES_HOME:-/etc/magi}
   local _magi_host=$HOST
-  local _magi_wm=${${(M)${(L)XDG_CURRENT_DESKTOP}:#*i3*}:+i3}
   local _magi_datadir=${XDG_DATA_HOME:-$HOME/.local/share}/magi
+  local _magi_wm
+  (( $+commands[jq] )) &&
+    _magi_wm=$(jq -r '.desktop // empty' $_magi_datadir/info.json 2>/dev/null)
   # An unset $_magi_wm would collapse config/$_magi_wm/bin to config/bin, so it
   # has to drop out of the list entirely.
   local -a _magi_bindirs=(

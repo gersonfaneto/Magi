@@ -16,7 +16,7 @@
 #   shell (prompt, dircolors, syntax highlighting and autosuggestions). The
 #   scheme list lives in config/theme/schemes.json.
 #
-#   set is what setcolor calls, bg is what setbg calls, and the i3 session
+#   set is what setcolor calls, bg is what setbg calls, and the desktop session
 #   runs apply at login. All of them go through the same renderer, so no
 #   consumer can be left on a different palette.
 #
@@ -32,6 +32,6 @@
 (defcmd theme [_ & args]
   (if (empty? args)
     (usage)
-    (let [argv @["glyph-python" (path :config "theme" "scripts" "theme.py") ;args]]
+    (let [argv @["python3" (path :config "theme" "scripts" "theme.py") ;args]]
       (def code (os/execute argv :p))
       (unless (zero? code) (exit code)))))

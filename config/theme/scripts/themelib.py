@@ -138,8 +138,7 @@ def base(bg, fg, accent, red, light):
         "scrim": "#000000",
         "shadow": "#000000",
         "source_color": accent,
-        # Shell tokens Dyn.qml reads. The derived ones mirror the pill's flame
-        # ramp.
+        # UI tokens read by templates and the theme catalog.
         "cream": fg,
         "bright": lighten(fg, 0.35) if not light else darken(fg, 0.35),
         "subtle": mix(fg, bg, 0.22),

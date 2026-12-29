@@ -79,15 +79,15 @@ in {
     };
   };
 
-  # The point of the list: an area fires only if this host enables it. The WM's
-  # dir comes from magi.desktop, which a tty hasn't got.
+  # The point of the list: an area fires only if this host enables it. The
+  # desktop's dir comes from magi.desktop, which a tty hasn't got.
   testHookPathsFollowEnabledAreas = {
     expr = {
-      i3 = hasPath presets.i3 "config/i3/hooks";
-      headless = hasPath presets.bare "config/i3/hooks";
+      gnome = hasPath presets.gnome "config/gnome/hooks";
+      headless = hasPath presets.bare "config/gnome/hooks";
     };
     expected = {
-      i3 = true;
+      gnome = true;
       headless = false;
     };
   };
@@ -130,11 +130,11 @@ in {
   # tells you which option to set.
   testDesktopIsPublishedToInfo = {
     expr = {
-      i3 = presets.i3.magi.info.desktop;
+      gnome = presets.gnome.magi.info.desktop;
       headless = bare.magi.info.desktop;
     };
     expected = {
-      i3 = "i3";
+      gnome = "gnome";
       headless = null;
     };
   };

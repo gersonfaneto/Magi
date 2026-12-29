@@ -69,7 +69,7 @@ in {
   config = mkIf cfg.enable {
     # The finder stack the fzf/fugitive scripts lean on; the rest of their
     # tools (nvim, pandoc, gcc, imagemagick, ffmpeg, ghostscript, yt-dlp, tmux,
-    # lsof, notify-send, xclip, python3) ride on the modules that install
+    # lsof, notify-send, wl-clipboard, python3) ride on the modules that install
     # them. `perl`, `curl` and `rlwrap` (cht's shell mode) are not guaranteed
     # elsewhere.
     user.packages = with pkgs;
@@ -105,7 +105,7 @@ in {
     # directory, so it has to exist and stay writable before the first apply.
     home.file.".highlight/themes/.keep".text = "";
 
-    modules.wm.theme.files.highlight = {
+    modules.theme.files.highlight = {
       input_path = "${config.magi.configDir}/theme/highlight.template.theme";
       output_path = "${config.home.dir}/.highlight/themes/highlight.theme";
     };

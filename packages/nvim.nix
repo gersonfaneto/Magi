@@ -18,14 +18,13 @@
   config = ../config/nvim;
   appName = "nvim-magi";
   entries = builtins.attrNames (builtins.readDir config);
-  links =
-    lib.concatStringsSep "\n" (
-      map (
-        name: ''
-          ln -sfn ${lib.escapeShellArg "${config}/${name}"} "$config_root/${name}"
-        ''
-      ) (lib.filter (name: name != "nvim-pack-lock.json") entries)
-    );
+  links = lib.concatStringsSep "\n" (
+    map (
+      name: ''
+        ln -sfn ${lib.escapeShellArg "${config}/${name}"} "$config_root/${name}"
+      ''
+    ) (lib.filter (name: name != "nvim-pack-lock.json") entries)
+  );
 in
   (writeShellApplication {
     name = "nvim";
@@ -49,7 +48,8 @@ in
 
       exec ${neovimNightly}/bin/nvim "$@"
     '';
-  }) // {
+  })
+  // {
     passthru = {
       inherit config appName deps;
     };

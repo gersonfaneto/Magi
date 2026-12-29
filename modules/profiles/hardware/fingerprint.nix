@@ -12,8 +12,8 @@
 with lib;
 with self.lib; let
   # A fingerprint here only delays the password prompt: remote logins cannot
-  # reach the reader, login covers getty and the lock's password transaction,
-  # and the rest are account management or lockers this flake does not use.
+  # reach the reader, login covers getty, and the rest are account management
+  # or services this flake does not use.
   passwordOnly = [
     "chfn"
     "chpasswd"
@@ -22,23 +22,18 @@ with self.lib; let
     "groupdel"
     "groupmems"
     "groupmod"
-    "i3lock"
-    "i3lock-color"
     "login"
     "other"
     "passwd"
     "runuser"
     "runuser-l"
     "sshd"
-    "swaylock"
     "systemd-run0"
     "systemd-user"
     "useradd"
     "userdel"
     "usermod"
     "vlock"
-    "xlock"
-    "xscreensaver"
   ];
 in
   mkIf (elem "fingerprint" config.modules.profiles.hardware) (mkMerge [

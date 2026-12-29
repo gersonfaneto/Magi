@@ -40,6 +40,12 @@ in {
         );
     };
 
+    xdg.portal = {
+      enable = true;
+      extraPortals = [pkgs.xdg-desktop-portal-gtk];
+      config.common.default = "*";
+    };
+
     systemd.services.magi-flatpak-ensure-packages = {
       wantedBy = ["multi-user.target"];
       wants = ["network-online.target"];

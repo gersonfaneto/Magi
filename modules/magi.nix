@@ -65,8 +65,7 @@ with self.lib; let
     then null
     else
       {
-        i3 = "i3";
-        niri = "niri";
+        gnome = "gnome";
       }.${
         cfg.desktop
       } or (throw "magi.desktop: unrecognized desktop '${cfg.desktop}'");

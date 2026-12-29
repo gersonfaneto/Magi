@@ -1,3 +1,0 @@
-# GLYPH · variables de sesión X (las lee ly al iniciar sesión)
-export XCURSOR_THEME=glyph-dot
-export XCURSOR_SIZE=24

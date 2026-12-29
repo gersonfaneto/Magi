@@ -10,7 +10,7 @@ because the point is the matrix.
     generate.py [--themes DIR] [--out DIR] [--check]
 
 --check writes nothing: it re-renders in memory and fails when the committed
-PNGs no longer match the palettes (the theme test runs it that way).
+PNGs no longer match the palettes.
 """
 import argparse
 import math

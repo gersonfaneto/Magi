@@ -13,7 +13,7 @@
   role,
   # "workstation" | "server"
   desktop ? null,
-  # e.g. "i3"; workstations only
+  # "gnome"; workstations only
   networks ? [],
   hardware ? [],
   diskoConfig,
@@ -49,8 +49,8 @@ with lib; {
       services.ssh.enable = true;
       system.utils.enable = true;
     }
-    // optionalAttrs (role == "workstation") {
-      wm.desktop = desktop;
+    // optionalAttrs (role == "workstation" && desktop != null) {
+      desktop.enable = true;
     };
 
   config = {...}: {

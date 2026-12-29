@@ -2,9 +2,9 @@
 """Build the shell's Nix-owned palette bundles from the canonical themes.
 
 Nix runs this at build time and links the result under
-$XDG_STATE_HOME/magi/theme/palettes/<key>.json. Every palette carries the shell
-tokens Dyn.qml exposes, the Material-ish roles the templates interpolate, and a
-terminal section (foot/ANSI, selection, cursor). It also writes the static foot
+$XDG_STATE_HOME/magi/theme/palettes/<key>.json. Every palette carries the UI
+tokens, the Material-ish roles the templates interpolate, and a terminal
+section (foot/ANSI, selection, cursor). It also writes the static foot
 fallbacks under foot/. theme.py copies the active bundle to current.json and
 renders every consumer from it.
 

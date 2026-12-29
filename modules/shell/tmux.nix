@@ -44,7 +44,7 @@ in {
       if-shell '[ -r ${config.home.configDir}/tmux/theme.conf ]' 'source-file ${config.home.configDir}/tmux/theme.conf'
     '';
 
-    modules.wm.theme.files.tmux = {
+    modules.theme.files.tmux = {
       input_path = "${config.magi.configDir}/theme/tmux.template.conf";
       output_path = "${config.home.configDir}/tmux/theme.conf";
       # Tmux doesn't reread its config, so update the default server. Multiple

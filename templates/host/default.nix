@@ -42,19 +42,17 @@ with builtins; {
       ];
     };
 
-    wm = {
-      desktop = "i3"; # or null for a headless machine
-      plymouth.enable = true;
-      # theme = {
-      #   fonts.mono = "Iosevka Minimal";
-      #   cursor = { name = "..."; package = pkgs....; size = 32; };
-      # };
-    };
+    desktop.enable = true; # false for a headless machine
+    system.plymouth.enable = true;
+    # theme = {
+    #   fonts.mono = "Iosevka Minimal";
+    #   cursor = { name = "..."; package = pkgs....; size = 32; };
+    # };
 
     apps = {
       term.default = "foot";
       term.foot.enable = true;
-      menu.enable = true;
+      vicinae.enable = true;
       browsers.default = "chromium";
       browsers.chromium.enable = true;
       # browsers.firefox.enable = true;

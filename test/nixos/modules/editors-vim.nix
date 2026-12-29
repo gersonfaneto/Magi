@@ -86,7 +86,7 @@ in {
       "clang-tools"
       "shellcheck"
       "shfmt"
-      "xclip"
+      "wl-clipboard"
       "imagemagick"
     ];
     expected = map (_: true) (lib.range 1 30);
@@ -97,9 +97,9 @@ in {
   # and the everforest/gruvbox-material plugins.
   testNvimRegistersGeneratedTemplate = {
     expr = let
-      t = on.modules.wm.theme.files.nvim;
+      t = on.modules.theme.files.nvim;
     in {
-      registered = on.modules.wm.theme.files ? nvim;
+      registered = on.modules.theme.files ? nvim;
       generated = hasSuffix "/nvim/site/colors/ink.lua" t.output_path;
       notInCheckout = !(hasPrefix "${on.magi.dir}/" t.output_path);
     };

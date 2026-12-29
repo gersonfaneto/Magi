@@ -24,16 +24,25 @@
 
     treefmt-nix.url = "github:numtide/treefmt-nix";
     treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
+
+    # Helium is not in nixpkgs...
+    helium-browser.url = "github:0xc000022070/helium-browser-flake";
+    helium-browser.inputs.nixpkgs.follows = "nixpkgs";
+
+    # Vicinae keeps its own nixpkgs pin so its Cachix cache stays usable.
+    vicinae.url = "github:vicinaehq/vicinae";
   };
 
   nixConfig = {
     extra-substituters = [
       "https://nix-community.cachix.org"
       "https://cache.numtide.com" # llm-agents
+      "https://vicinae.cachix.org"
     ];
     extra-trusted-public-keys = [
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+      "vicinae.cachix.org-1:1kDrfienkGHPYbkpNj1mWTr7Fm1+zcenzgTizIcI3oc="
     ];
   };
 

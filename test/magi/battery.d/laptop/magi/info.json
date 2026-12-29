@@ -1,5 +1,5 @@
 {
-  "desktop": "i3",
+  "desktop": "gnome",
   "battery": {
     "low": 20,
     "critical": 10,

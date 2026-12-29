@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 # vim:ft=zsh:et:ts=2:sw=2:sts=2:
-# Print the system background mode for this GLYPH desktop.
+# Print the system background mode for this desktop.
 #
 # The applied palette bundle is the source of truth: theme.py resolves the
 # selected scheme into current.json, whose tone is what every surface is

@@ -96,8 +96,7 @@
   (if sound (play-sound sound)))
 
 (defn toast [type message &named details category icon sound]
-  # dunst owns org.freedesktop.Notifications, so notify-send
-  # needs no shell-specific client.
+  # notify-send reaches the desktop notification daemon.
   (def argv @["notify-send" "-a" "magi"
               "-u" (if (= type :error) "critical" "normal")])
   (when category (array/push argv "-c" category))

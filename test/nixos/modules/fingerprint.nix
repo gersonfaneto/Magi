@@ -16,20 +16,20 @@ in {
     expected = true;
   };
 
-  # getty, remote logins, lockers and account management must answer
-  # immediately instead of sitting through pam_fprintd's timeout.
+  # getty, remote logins and account management must answer immediately
+  # instead of sitting through pam_fprintd's timeout. GDM's gdm-password
+  # substacks login, so GNOME's lock screen skips it too and runs
+  # gdm-fingerprint in parallel instead.
   testPasswordServicesSkipFingerprint = {
     expr = {
       login = on.security.pam.services.login.fprintAuth;
       sshd = on.security.pam.services.sshd.fprintAuth;
       passwd = on.security.pam.services.passwd.fprintAuth;
-      i3lock = on.security.pam.services.i3lock.fprintAuth;
     };
     expected = {
       login = false;
       sshd = false;
       passwd = false;
-      i3lock = false;
     };
   };
 

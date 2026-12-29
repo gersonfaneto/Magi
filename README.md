@@ -104,7 +104,8 @@ nix flake update --refresh --accept-flake-config --flake /etc/magi
 ```
 
 `nixpkgs` is pinned to `nixos-unstable`; desktop packages come from that same
-pin, so a bump is most likely to need edits in `config/i3/` or `config/glyph/`.
+pin, so a bump is most likely to need edits in `modules/desktop.nix` or
+`config/theme/`.
 
 ## Frequently asked questions
 

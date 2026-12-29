@@ -1,12 +1,12 @@
 # Theme sources
 
 `config/theme/themes/*-{dark,light}.toml` is the canonical palette format.
-`glyph` follows the desktop's black/white/red look; `ink` is Magi's own
+`glyph` follows the black/white/red look; `ink` is Magi's own
 e-ink-inspired theme: warm paper and ink neutrals drive the shell, while
 low-saturation hues are reserved for terminal slots so syntax, diffs,
 diagnostics and git stay readable without breaking the monochrome look.
 
-- `glyph-dark` -- pure black with GLYPH's white foreground and `#D71921` accent.
+- `glyph-dark` -- pure black with white foreground and `#D71921` accent.
 - `ink-dark` -- warm near-black paper with an aged-paper foreground.
 - `ink-light` -- warm off-white paper with a near-black ink foreground.
 
@@ -22,9 +22,9 @@ variants, `muted` (bright black), `selection`/`selection_foreground`,
 `config/theme/scripts/palette.py` runs at Nix build time and derives the
 shell's Material-ish roles from each palette. `config/theme/scripts/theme.py`
 copies the active bundle to `current.json` and renders every registered
-template at runtime: foot, highlight, nvim, tmux, fzf and zsh. The i3 session
-runs it at login (`magi theme apply`), and `magi theme` changes the active
-scheme by hand.
+template at runtime: foot, highlight, nvim, tmux, fzf and zsh. The GNOME
+session runs it at login (`magi theme apply`), and `magi theme` changes the
+active scheme by hand.
 
 ## Generated outputs
 

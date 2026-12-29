@@ -24,7 +24,7 @@ with lib; let
     hostName = "testbox";
     user = "gerson";
     role = "workstation";
-    desktop = "i3";
+    desktop = "gnome";
     networks = ["ca"];
     hardware = [
       "cpu/amd"
@@ -143,11 +143,11 @@ in {
   };
 
   testTemplateDesktop = {
-    expr = host.modules.wm.desktop;
-    expected = "i3";
+    expr = host.modules.desktop.enable;
+    expected = true;
   };
 
-  testTemplateServerOmitsWm = {
+  testTemplateServerOmitsDesktop = {
     expr =
       (apply (
         baseArgs
@@ -156,7 +156,7 @@ in {
           desktop = null;
         }
       )).modules
-      ? wm;
+      ? desktop;
     expected = false;
   };
 

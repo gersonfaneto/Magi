@@ -33,7 +33,7 @@ in {
     user.packages =
       [
         neovimNightly
-        vim # fallback when nvim is unusable; config/vim/vimrc is Bekaboo/dot's .vimrc
+        pkgs.vim # fallback when nvim is unusable; config/vim/vimrc is Bekaboo/dot's .vimrc
       ]
       ++ deps.packages;
 
@@ -54,7 +54,7 @@ in {
     # The ink colorscheme is rendered from the active palette into nvim's site
     # dir; it is never written into the checkout. config/nvim/colors/default.lua
     # stays as the plain fallback for a bare nvim.
-    modules.wm.theme.files.nvim = {
+    modules.theme.files.nvim = {
       input_path = "${config.magi.configDir}/theme/ink.template.lua";
       output_path = "${config.home.dataDir}/nvim/site/colors/ink.lua";
     };

@@ -117,7 +117,7 @@ in {
       "bat/config".text = "--theme=base16\n";
     };
 
-    modules.wm.theme.files.fzf = {
+    modules.theme.files.fzf = {
       input_path = "${config.magi.configDir}/theme/fzf.template.opts";
       output_path = "${config.home.configDir}/fzf/theme.opts";
     };
@@ -126,7 +126,7 @@ in {
     # autosuggestions all read the same palette bundle as the rest of the
     # desktop. They land in XDG dirs and are sourced by config/zsh/.zshrc (the
     # prompt one last, since prompt.zsh unsets every POWERLEVEL9K_*).
-    modules.wm.theme.files = {
+    modules.theme.files = {
       zsh-p10k = {
         input_path = "${config.magi.configDir}/theme/p10k.template.zsh";
         output_path = "${config.home.configDir}/zsh/theme.p10k.zsh";

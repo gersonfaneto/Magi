@@ -527,7 +527,7 @@ def refresh_opencode():
 
 
 def apply_appearance():
-    """Point the compositor and GTK at the configured cursor and icon themes.
+    """Point GNOME and GTK apps at the configured cursor and icon themes.
 
     The NixOS dconf profile only supplies defaults, so a value already in the
     user database (from some old theme) would win forever. Writing it here on
