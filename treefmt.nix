@@ -5,7 +5,7 @@
 {...}: {
   projectRootFile = "flake.nix";
 
-  # Nix (nixfmt is also what modules/editors/vim.nix installs)
+  # Nix (alejandra is also what modules/editors/vim.nix installs)
   programs.alejandra.enable = true;
 
   # Lua, mirroring config/nvim/.stylua.toml

@@ -72,10 +72,7 @@ in {
       "bash-language-server"
       "lua-language-server"
       "efm-langserver"
-      "nixd"
-      "nixfmt"
-      "statix"
-      "deadnix"
+      "nib"
       "jq"
       "marksman"
       "yaml-language-server"
@@ -89,7 +86,7 @@ in {
       "wl-clipboard"
       "imagemagick"
     ];
-    expected = map (_: true) (lib.range 1 30);
+    expected = map (_: true) (lib.range 1 27);
   };
 
   # The pipeline registers generated.lua in nvim's site dir for schemes without

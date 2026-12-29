@@ -48,6 +48,7 @@ in {
         noto-fonts-color-emoji
         sox
         wl-clipboard
+        gnomeExtensions.caffeine
       ];
 
       programs.dconf.enable = true;

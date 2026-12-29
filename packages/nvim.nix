@@ -10,11 +10,12 @@
   lib,
   writeShellApplication,
   neovimNightly,
+  nib,
   coreutils,
   callPackage,
   ...
 }: let
-  deps = callPackage ./_nvim-deps.nix {};
+  deps = callPackage ./_nvim-deps.nix {inherit nib;};
   config = ../config/nvim;
   appName = "nvim-magi";
   entries = builtins.attrNames (builtins.readDir config);

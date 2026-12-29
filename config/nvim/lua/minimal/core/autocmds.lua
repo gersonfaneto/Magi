@@ -601,24 +601,39 @@ end
 do
   local json = require('minimal.utils.json')
 
-  local colors_config_file =
-    vim.fs.joinpath(vim.fn.stdpath('state'), 'colors.json')
+  local colors_config_file = vim.fs.joinpath(
+    vim.fn.getenv('XDG_STATE_HOME') or vim.fn.expand('~/.local/state'),
+    'minimal/minimal.json'
+  )
 
-  ---Restore dark/light background and colorscheme from json so that nvim
-  ---'remembers' the background and colorscheme when it is restarted.
+  --- Read theme state and apply it: configure the built-in minimal theme
+  --- from the shared state file (name, variant, colorize), then load the
+  --- colorscheme once the UI is ready.
   local function restore_colorscheme()
     local colors_config = vim.tbl_deep_extend(
       'keep',
       json.read(colors_config_file),
-      { bg = 'dark', colors_name = 'ink' }
+      { name = 'minimal', variant = 'dark', colorize = true }
     )
 
-    vim.go.bg = colors_config.bg
+    vim.go.bg = colors_config.variant
+
+    -- Configure the built-in theme before loading the colorscheme
+    if colors_config.name == 'minimal' then
+      require('minimal.theme').setup({
+        colorize = colors_config.colorize,
+        transparent = false,
+        styles = {
+          sidebars = 'dark',
+          floats = 'dark',
+        },
+      })
+    end
 
     -- Colorschemes provided by plugins are not loaded before fully startup
     if vim.v.vim_did_enter == 1 then
       vim.cmd.colorscheme({
-        args = { colors_config.colors_name },
+        args = { colors_config.name },
         mods = { emsg_silent = true },
       })
     end
@@ -644,37 +659,54 @@ do
       callback = restore_colorscheme,
     },
   }, {
+    'OptionSet',
+    {
+      nested = true,
+      pattern = 'background',
+      callback = function()
+        if vim.g.script_background then
+          return
+        end
+        local opts = require('minimal.theme.config').options
+        if opts then
+          require('minimal.theme.theme').setup(opts)
+        end
+      end,
+    },
+  }, {
     'Colorscheme',
     {
       nested = true,
-      desc = 'Spawn setbg/setcolors on colorscheme change.',
+      desc = 'Persist theme state and spawn system sync commands.',
       callback = function()
-        if vim.g.script_set_bg or vim.g.script_set_colors then
+        if vim.g.script_background then
           return
         end
 
         vim.schedule(function()
           local colors_config = json.read(colors_config_file)
+          local theme_config = require('minimal.theme.config')
+          local changed = false
 
-          if
-            colors_config.colors_name == vim.g.colors_name
-            and colors_config.bg == vim.go.bg
-          then
-            return
-          end
-
-          if colors_config.colors_name ~= vim.g.colors_name then
-            colors_config.colors_name = vim.g.colors_name
-          end
-
-          if colors_config.bg ~= vim.go.bg and vim.go.termguicolors then
-            colors_config.bg = vim.go.bg
-            if vim.fn.executable('setbg') == 1 then
-              vim.system({ 'setbg', vim.go.bg })
+          if colors_config.variant ~= vim.go.bg then
+            colors_config.variant = vim.go.bg
+            changed = true
+            if vim.fn.executable('background') == 1 then
+              vim.system({ 'background', vim.go.bg })
             end
           end
 
-          json.write(colors_config_file, colors_config)
+          local new_colorize = theme_config.options
+              and theme_config.options.colorize
+            or false
+          if colors_config.colorize ~= new_colorize then
+            colors_config.colorize = new_colorize
+            changed = true
+          end
+
+          if changed then
+            json.write(colors_config_file, colors_config)
+          end
         end)
       end,
     },

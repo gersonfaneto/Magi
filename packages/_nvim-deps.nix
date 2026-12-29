@@ -24,11 +24,8 @@
   lua-language-server,
   efm-langserver,
   nil,
-  nixd,
+  nib,
   alejandra,
-  nixfmt,
-  statix,
-  deadnix,
   jq,
   marksman,
   yaml-language-server,
@@ -81,14 +78,11 @@
     lua-language-server
     efm-langserver
     nil
-    nixd
+    nib
+    # nib formats Nix with this (config/nvim/after/lsp/nib.lua); `nix fmt`
+    # (treefmt) uses the same formatter.
     alejandra
-    # nixd formats Nix with this (config/nvim/after/lsp/nixd.lua); alejandra
-    # is what `nix fmt` (treefmt) uses.
-    nixfmt
-    statix
-    deadnix
-    jq # deadnix JSON -> efm via jq (also used by terraform validate)
+    jq # terraform validate JSON -> efm via jq
     marksman
     yaml-language-server
     ruff

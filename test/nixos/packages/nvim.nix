@@ -55,7 +55,7 @@ in {
       "nodejs"
       "stylua"
       "lua-language-server"
-      "nixd"
+      "nib"
     ];
     expected = map (_: true) (range 1 13);
   };

@@ -18,7 +18,8 @@ with self.lib; let
   # init, and a set VIMINIT makes nvim skip ~/.config/nvim/init.lua entirely
   # ($MYVIMRC stays empty, only plugin//after/ dirs still load).
   neovimNightly = self.inputs."neovim-nightly".packages.neovim;
-  deps = pkgs.callPackage ../../packages/_nvim-deps.nix {};
+  nib = self.inputs.nib.packages.default;
+  deps = pkgs.callPackage ../../packages/_nvim-deps.nix {inherit nib;};
 in {
   options.modules.editors.vim = {
     enable = mkBoolOpt false;

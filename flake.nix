@@ -22,6 +22,10 @@
     nixos-hardware.url = "github:nixos/nixos-hardware";
     llm-agents.url = "github:numtide/llm-agents.nix";
 
+    # Nix linter/LSP for config/nvim (packages/_nvim-deps.nix).
+    nib.url = "github:manic-systems/nib";
+    nib.inputs.nixpkgs.follows = "nixpkgs";
+
     treefmt-nix.url = "github:numtide/treefmt-nix";
     treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
 

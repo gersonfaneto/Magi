@@ -76,7 +76,16 @@ in {
       programs.dconf.profiles.user.databases = [
         {
           settings = with lib.gvariant; {
-            "org/gnome/shell".enabled-extensions = mkArray ["vicinae@dagimg-dot"];
+            "org/gnome/shell".enabled-extensions = mkArray [
+              "vicinae@dagimg-dot"
+              "caffeine@patapon.info"
+            ];
+
+            "org/gnome/shell/extensions/caffeine" = {
+              show-indicator = "always";
+              show-toggle = true;
+              enable-mpris = true;
+            };
 
             # Super+Space normally cycles input sources in GNOME.
             "org/gnome/desktop/wm/keybindings" = {

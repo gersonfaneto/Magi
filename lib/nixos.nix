@@ -187,6 +187,7 @@ with lib; rec {
         system:
           withPkgs system {
             neovimNightly = self.inputs."neovim-nightly".packages.${system}.neovim;
+            nib = self.inputs.nib.packages.${system}.default;
           }
           packages
       );

@@ -1,0 +1,2 @@
+# Marks the flake root as a nib project, so the LSP evaluates the flake's
+# nixosConfigurations instead of treating files as plain Nix.

@@ -1,4 +1,4 @@
--- Nix uses 2-space indentation (nixpkgs style, enforced by nixfmt).
+-- Nix uses 2-space indentation (repo style, enforced by alejandra).
 -- `iskeyword+=-` and `commentstring` mirror Vim's runtime nix ftplugin so
 -- `<cword>`/`gf` cover hyphenated identifiers (e.g. `build-inputs`).
 vim.bo.shiftwidth = 2
