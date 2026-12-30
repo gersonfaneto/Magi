@@ -80,6 +80,17 @@ in {
     expected = true;
   };
 
+  testGnomeDoesNotGrabAltEscape = {
+    expr = {
+      forward = arrayEmpty "org/gnome/desktop/wm/keybindings" "cycle-windows";
+      backward = arrayEmpty "org/gnome/desktop/wm/keybindings" "cycle-windows-backward";
+    };
+    expected = {
+      forward = true;
+      backward = true;
+    };
+  };
+
   testCaffeineExtensionIsInstalledAndEnabled = {
     expr = {
       installed = any (p: hasInfix "caffeine" (p.name or "")) on.environment.systemPackages;

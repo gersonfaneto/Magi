@@ -113,8 +113,11 @@ in {
                 ];
               };
 
-              # Super+Space normally cycles input sources in GNOME.
+              # Super+Space normally cycles input sources in GNOME, and
+              # Alt+Escape cycles windows. Leave both to tmux/Vicinae.
               "org/gnome/desktop/wm/keybindings" = {
+                cycle-windows = mkEmptyArray type.string;
+                cycle-windows-backward = mkEmptyArray type.string;
                 switch-input-source = mkEmptyArray type.string;
                 switch-input-source-backward = mkEmptyArray type.string;
               };
