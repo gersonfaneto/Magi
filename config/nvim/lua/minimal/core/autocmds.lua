@@ -474,60 +474,60 @@ augroup('minimal.dynamic_cc', {
   },
 })
 
-do
-  local hl = require('minimal.utils.hl')
-
-  ---Set default value for `hl-NormalSpecial`
-  hl.persist(function()
-    hl.set(
-      0,
-      'NormalSpecial',
-      vim.tbl_deep_extend(
-        'force',
-        hl.blend('Normal', 'CursorLine'),
-        { default = true }
-      )
-    )
-  end)
-
-  augroup('minimal.special_buf_hl', {
-    { 'BufEnter', 'BufNew', 'FileType', 'TermOpen' },
-    {
-      desc = 'Set background color for special buffers.',
-      -- Schedule for window to open for the newly created special buffer
-      callback = vim.schedule_wrap(function(args)
-        local buf = args.buf
-        if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].bt == '' then
-          return
-        end
-        -- Current window isn't necessarily the window of the buffer that
-        -- triggered the event, use `bufwinid()` to get the first window of
-        -- the triggering buffer. We can also use `win_findbuf()` to get all
-        -- windows that display the triggering buffer, but it is slower and using
-        -- `bufwinid()` is enough for our purpose.
-        local winid = vim.fn.bufwinid(buf)
-        if winid == -1 then
-          return
-        end
-        local wintype = vim.fn.win_gettype(winid)
-        if wintype == 'popup' or wintype == 'autocmd' then
-          return
-        end
-        vim.api.nvim_win_call(winid, function()
-          -- Don't remap `hl-Normal` to `NormalSpecial` if it is already mapped
-          -- to another hlgroup
-          if vim.opt_local.winhighlight:get().Normal then
-            return
-          end
-          vim.opt_local.winhighlight:append({
-            Normal = 'NormalSpecial',
-            EndOfBuffer = 'NormalSpecial',
-          })
-        end)
-      end),
-    },
-  })
-end
+-- do
+--   local hl = require('minimal.utils.hl')
+--
+--   ---Set default value for `hl-NormalSpecial`
+--   hl.persist(function()
+--     hl.set(
+--       0,
+--       'NormalSpecial',
+--       vim.tbl_deep_extend(
+--         'force',
+--         hl.blend('Normal', 'CursorLine'),
+--         { default = true }
+--       )
+--     )
+--   end)
+--
+--   augroup('minimal.special_buf_hl', {
+--     { 'BufEnter', 'BufNew', 'FileType', 'TermOpen' },
+--     {
+--       desc = 'Set background color for special buffers.',
+--       -- Schedule for window to open for the newly created special buffer
+--       callback = vim.schedule_wrap(function(args)
+--         local buf = args.buf
+--         if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].bt == '' then
+--           return
+--         end
+--         -- Current window isn't necessarily the window of the buffer that
+--         -- triggered the event, use `bufwinid()` to get the first window of
+--         -- the triggering buffer. We can also use `win_findbuf()` to get all
+--         -- windows that display the triggering buffer, but it is slower and using
+--         -- `bufwinid()` is enough for our purpose.
+--         local winid = vim.fn.bufwinid(buf)
+--         if winid == -1 then
+--           return
+--         end
+--         local wintype = vim.fn.win_gettype(winid)
+--         if wintype == 'popup' or wintype == 'autocmd' then
+--           return
+--         end
+--         vim.api.nvim_win_call(winid, function()
+--           -- Don't remap `hl-Normal` to `NormalSpecial` if it is already mapped
+--           -- to another hlgroup
+--           if vim.opt_local.winhighlight:get().Normal then
+--             return
+--           end
+--           vim.opt_local.winhighlight:append({
+--             Normal = 'NormalSpecial',
+--             EndOfBuffer = 'NormalSpecial',
+--           })
+--         end)
+--       end),
+--     },
+--   })
+-- end
 
 do
   ---Check if a window is normal (has empty win type)
@@ -622,7 +622,7 @@ do
     if colors_config.name == 'minimal' then
       require('minimal.theme').setup({
         colorize = colors_config.colorize,
-        transparent = false,
+        transparent = true,
         styles = {
           sidebars = 'dark',
           floats = 'dark',
