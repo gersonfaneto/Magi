@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
-"""Apply and render the desktop theme.
+"""Apply and render the minimal desktop palette.
 
 One palette bundle drives every consumer: the manifest here renders foot,
-highlight, the generated nvim colorscheme, tmux, fzf and the zsh shell from
-current.json. The bundle is the tailored scheme Nix builds from
-config/theme/themes.
+highlight, tmux, fzf and the zsh shell from current.json. The minimal theme has
+dark and light bundles Nix builds from config/theme/themes. Neovim ships its
+own minimal colorscheme and only needs its state file and live background
+update.
 
     theme.py apply
-    theme.py set SCHEME [TONE]
     theme.py bg light|dark
     theme.py render
-    theme.py status
-    theme.py catalog
-    theme.py list
-    theme.py check
     theme.py apps on|off
 """
 import argparse
@@ -26,23 +22,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from themelib import (
-    darken,
-    is_light,
-    lighten,
-    load_registry,
-    mix,
-    on,
-    read_colors_toml,
-)
-
 HOME = Path.home()
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state")
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG_ROOT = Path(os.environ.get("MAGI_CONFIG_DIR") or SCRIPT_DIR.parents[1])
-REGISTRY = CONFIG_ROOT / "theme" / "schemes.json"
-THEMES = CONFIG_ROOT / "theme" / "themes"
 
 PALETTES = STATE / "magi" / "theme" / "palettes"
 CURRENT = PALETTES / "current.json"
@@ -52,13 +36,10 @@ APPLIED = STATE / "magi" / "theme" / "palette-applied"
 
 APPTHEME = SCRIPT_DIR / "apptheme.py"
 FOOT_THEME = CONFIG / "foot" / "theme.ini"
-NVIM_STATE = STATE / "nvim" / "colors.json"
+NVIM_STATE = STATE / "minimal" / "minimal.json"
 INFO = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local" / "share") / "magi" / "info.json"
 
-REMOVED_FLAGS = ("manualHue", "manualDark", "manualSat", "paletteMode")
-
 DEFAULT_FLAGS = {
-    "scheme": "glyph",
     "bg": "dark",
     "appTheme": False,
 }
@@ -96,15 +77,10 @@ def write_json(path, data, atomic=True):
 
 def read_flags():
     flags = read_json(FLAGS, {})
+    if not isinstance(flags, dict):
+        flags = {}
     for key, value in DEFAULT_FLAGS.items():
         flags.setdefault(key, value)
-    changed = False
-    for key in REMOVED_FLAGS:
-        if key in flags:
-            del flags[key]
-            changed = True
-    if changed and FLAGS.is_file():
-        write_json(FLAGS, flags, atomic=False)
     return flags
 
 
@@ -115,135 +91,21 @@ def write_flags(update):
     return flags
 
 
-def registry():
-    try:
-        return load_registry(REGISTRY)
-    except OSError as exc:
-        raise ThemeError(f"cannot read {REGISTRY}: {exc}") from exc
-
-
-def selectable(reg):
-    return reg["schemes"]
-
-
-def check_scheme(reg, name):
-    schemes = selectable(reg)
-    if name not in schemes:
-        raise ThemeError(
-            f"unknown scheme: {name} (choose from {', '.join(sorted(schemes))})"
-        )
-    return schemes[name]
-
-
-def available_tones(name):
-    return [
-        tone
-        for tone in ("dark", "light")
-        if (THEMES / f"{name}-{tone}.toml").is_file()
-    ]
-
-
-def scheme_tone(reg, name, requested):
-    check_scheme(reg, name)
-    tones = available_tones(name)
-    if not tones:
-        raise ThemeError(f"scheme {name} has no colors.toml")
-    if requested in tones:
-        return requested
-    return tones[0]
-
-
-def bundle_key(flags):
-    reg = registry()
-    name = flags["scheme"]
-    bg = scheme_tone(reg, name, flags["bg"])
-    return f"{name}-{bg}"
-
-
 def ensure_bundle(flags):
-    key = bundle_key(flags)
-    path = PALETTES / f"{key}.json"
+    tone = flags["bg"]
+    if tone not in ("light", "dark"):
+        raise ThemeError(f"unknown background: {tone} (use light or dark)")
+    path = PALETTES / f"{tone}.json"
     if not path.is_file():
         raise ThemeError(f"missing Nix palette: {path}")
     return path
-
-
-def complete_bundle(bundle):
-    """Fill roles an older bundle did not emit.
-
-    Nix bundles carry the full set. Older bundles may only have the shell
-    tokens, so the shared template roles are derived here rather than copied
-    into a second generator. Anything present wins.
-    """
-    tone = bundle.get("tone") or (
-        "light" if is_light(bundle.get("surface", "#000000")) else "dark"
-    )
-    bundle["tone"] = tone
-    surface = bundle.get("surface", "#211711")
-    cream = bundle.get("cream") or bundle.get("on_surface") or "#e6d6cb"
-    primary = bundle.get("primary", "#e0563b")
-    subtle = bundle.get("subtle") or mix(cream, surface, 0.25)
-    container = bundle.get("surface_container") or surface
-    low = bundle.get("surface_container_low") or surface
-    error = bundle.get("error") or ("#d05a4a" if tone == "dark" else "#b3261e")
-    secondary = bundle.get("secondary") or mix(primary, cream, 0.30)
-    tertiary = bundle.get("tertiary") or mix(primary, cream, 0.50)
-    high = bundle.get("surface_container_high") or (
-        mix(surface, cream, 0.08) if tone == "dark" else darken(surface, 0.04)
-    )
-    bright = bundle.get("bright") or (
-        lighten(cream, 0.35) if tone == "dark" else darken(cream, 0.35)
-    )
-
-    defaults = {
-        "background": surface,
-        "on_background": cream,
-        "on_surface": cream,
-        "surface_variant": container,
-        "surface_container": container,
-        "surface_container_low": low,
-        "surface_container_high": high,
-        "surface_container_highest": mix(surface, cream, 0.12)
-        if tone == "dark"
-        else darken(surface, 0.08),
-        "surface_container_lowest": darken(low, 0.12)
-        if tone == "dark"
-        else lighten(low, 0.12),
-        "on_surface_variant": subtle,
-        "outline": mix(cream, surface, 0.55),
-        "outline_variant": mix(cream, surface, 0.78),
-        "primary": primary,
-        "on_primary": on(primary),
-        "primary_container": mix(surface, primary, 0.45),
-        "on_primary_container": mix(primary, cream, 0.55),
-        "bright": bright,
-        "dim": mix(cream, surface, 0.42),
-        "faint": mix(cream, surface, 0.58),
-        "icon_dim": mix(cream, surface, 0.12),
-        "secondary": secondary,
-        "on_secondary": surface,
-        "secondary_container": mix(surface, secondary, 0.35),
-        "on_secondary_container": mix(secondary, cream, 0.55),
-        "tertiary": tertiary,
-        "on_tertiary": surface,
-        "tertiary_container": mix(surface, tertiary, 0.35),
-        "on_tertiary_container": mix(tertiary, cream, 0.55),
-        "error": error,
-        "on_error": on(error),
-        "error_container": mix(surface, error, 0.35),
-        "on_error_container": mix(error, cream, 0.55),
-        "shadow": "#000000",
-    }
-    for key, value in defaults.items():
-        bundle.setdefault(key, value)
-    return bundle
 
 
 def load_bundle(path):
     bundle = read_json(path, None)
     if not isinstance(bundle, dict):
         raise ThemeError(f"cannot read palette bundle: {path}")
-    return complete_bundle(bundle)
+    return bundle
 
 
 def write_current(bundle):
@@ -303,6 +165,8 @@ def render(text, bundle):
 
 
 def validate_manifest(entries):
+    if not isinstance(entries, list):
+        raise ThemeError(f"{MANIFEST}: expected a list")
     seen = {}
     for entry in entries:
         name = entry.get("name") or "?"
@@ -323,10 +187,7 @@ def validate_manifest(entries):
 
 
 def manifest_entries():
-    entries = read_json(MANIFEST, [])
-    if not isinstance(entries, list):
-        raise ThemeError(f"{MANIFEST}: expected a list")
-    return validate_manifest(entries)
+    return validate_manifest(read_json(MANIFEST, []))
 
 
 def run_hook(command):
@@ -354,8 +215,6 @@ def render_manifest(bundle):
     for entry in manifest_entries():
         source = Path(entry.get("input_path", ""))
         target = Path(entry.get("output_path", ""))
-        if not entry.get("output_path"):
-            raise ThemeError(f"manifest entry {entry.get('name')} has no output_path")
         if not source.is_file():
             raise ThemeError(f"missing template: {source}")
         text = render(source.read_text(), bundle)
@@ -389,23 +248,24 @@ def app_theme(bundle, enabled):
     return True
 
 
-def nvim_expr(editor, bg):
-    def esc(value):
-        return value.replace("'", "''")
-
+def nvim_expr(bg):
     return (
-        'execute("if get(g:, \'colors_name\', \'\') !=# \'%s\' | '
-        "let g:script_set_colors=1 | silent! colors %s | "
-        "unlet g:script_set_colors | endif | "
-        "if &bg !=# '%s' | let g:script_set_bg=1 | set bg=%s | "
-        'unlet g:script_set_bg | endif")' % (esc(editor), editor, bg, bg)
+        'execute("let g:script_background=1 | '
+        "if &bg !=# '%s' | set bg=%s | endif | "
+        "silent! colorscheme minimal | "
+        'unlet g:script_background")' % (bg, bg)
     )
 
 
 def push_nvim(bundle):
-    editor = bundle.get("editor") or "generated"
     bg = "light" if bundle.get("tone") == "light" else "dark"
-    write_json(NVIM_STATE, {"bg": bg, "colors_name": editor})
+    state = read_json(NVIM_STATE, {})
+    if not isinstance(state, dict):
+        state = {}
+    state["name"] = "minimal"
+    state["variant"] = bg
+    state.setdefault("colorize", False)
+    write_json(NVIM_STATE, state)
 
     if shutil.which("nvim") is None or shutil.which("nvim-socks") is None:
         return
@@ -430,7 +290,7 @@ def push_nvim(bundle):
                     "--server",
                     sock,
                     "--remote-expr",
-                    nvim_expr(editor, bg),
+                    nvim_expr(bg),
                 ],
                 timeout=3,
                 stdout=subprocess.DEVNULL,
@@ -588,39 +448,10 @@ def cmd_render(_args):
     return 0
 
 
-def cmd_set(args):
-    previous = read_flags()
-    reg = registry()
-    name = args.scheme or reg["default"]["scheme"]
-    check_scheme(reg, name)
-    applied = applied_bundle()
-    was, was_tone = applied.get("scheme"), applied.get("tone")
-    if args.tone:
-        if args.tone not in ("light", "dark"):
-            raise ThemeError(f"unknown background: {args.tone} (use light or dark)")
-        if args.tone not in available_tones(name):
-            raise ThemeError(f"scheme {name} has no {args.tone} variant")
-        tone = args.tone
-    else:
-        tone = scheme_tone(reg, name, previous["bg"])
-    write_flags({"scheme": name, "bg": tone})
-    changed, bundle, _ = apply()
-    for path in changed:
-        print(f"rendered {path}")
-    print(f"applied {bundle.get('key')}")
-    return 0
-
-
 def cmd_bg(args):
-    reg = registry()
-    name = read_flags()["scheme"]
-    check_scheme(reg, name)
-    tone = args.tone or reg["default"]["bg"]
+    tone = args.tone or "dark"
     if tone not in ("light", "dark"):
         raise ThemeError(f"unknown background: {tone} (use light or dark)")
-    if tone not in available_tones(name):
-        raise ThemeError(f"scheme {name} has no {tone} variant")
-    was_tone = applied_bundle().get("tone")
     write_flags({"bg": tone})
     changed, bundle, _ = apply()
     for path in changed:
@@ -641,129 +472,6 @@ def cmd_apps(args):
     return 0
 
 
-def cmd_catalog(_args):
-    """Machine-readable theme list for `magi theme list`.
-
-    The preview colours come from the built bundles, with the canonical TOML as
-    a fallback so the picker still renders before the state links settle.
-    """
-    reg = registry()
-    themes = []
-    for name, spec in sorted(selectable(reg).items()):
-        tones = []
-        for tone in available_tones(name):
-            bundle = read_json(PALETTES / f"{name}-{tone}.json", {})
-            if not bundle:
-                colors = read_colors_toml(THEMES / f"{name}-{tone}.toml")
-                background = colors["background"]
-                bundle = {
-                    "background": background,
-                    "surface_container": background,
-                    "primary": colors["accent"],
-                    "cream": colors["foreground"],
-                    "terminal": {
-                        "foreground": colors["foreground"],
-                        "ansi": colors["ansi"],
-                    },
-                }
-            terminal = bundle.get("terminal") or {}
-            tones.append(
-                {
-                    "tone": tone,
-                    "key": f"{name}-{tone}",
-                    "background": bundle.get("background", "#000000"),
-                    "surface": bundle.get("surface_container")
-                    or bundle.get("surface", "#000000"),
-                    "primary": bundle.get("primary", "#ffffff"),
-                    "cream": bundle.get("cream")
-                    or bundle.get("foreground", "#ffffff"),
-                    "foreground": terminal.get("foreground")
-                    or bundle.get("cream", "#ffffff"),
-                    "ansi": terminal.get("ansi") or [],
-                }
-            )
-        if tones:
-            themes.append(
-                {
-                    "name": name,
-                    "editor": spec.get("editor", "generated"),
-                    "tones": tones,
-                }
-            )
-    print(json.dumps({"themes": themes}, separators=(",", ":")))
-    return 0
-
-
-def cmd_list(_args):
-    for name in sorted(selectable(registry())):
-        print(name)
-    return 0
-
-
-def cmd_status(_args):
-    flags = read_flags()
-    key = bundle_key(flags)
-    path = PALETTES / f"{key}.json"
-    bundle = read_json(path, {})
-    print(f"scheme:  {flags['scheme']}")
-    print(f"bg:      {flags['bg']}")
-    print(f"key:     {key}")
-    print(f"bundle:  {path}{'' if path.is_file() else ' (missing)'}")
-    print(f"current: {CURRENT}{'' if CURRENT.is_file() else ' (missing)'}")
-    print(f"editor:  {bundle.get('editor', '(none)')}")
-    print(f"theme:   {FOOT_THEME}{'' if FOOT_THEME.is_file() else ' (missing)'}")
-    return 0
-
-
-def cmd_check(_args):
-    reg = registry()
-    errors = []
-    for name in selectable(reg):
-        tones = available_tones(name)
-        if not tones:
-            errors.append(f"missing scheme file: {THEMES / f'{name}-dark.toml'}")
-        for mode in tones:
-            path = THEMES / f"{name}-{mode}.toml"
-            try:
-                colors = read_colors_toml(path)
-            except (OSError, ValueError, SystemExit) as exc:
-                errors.append(f"invalid scheme file: {path}: {exc}")
-                continue
-            if colors["mode"] != mode:
-                errors.append(
-                    f"{path}: mode is {colors['mode']}, expected {mode}"
-                )
-    if not MANIFEST.is_file():
-        errors.append(f"missing manifest: {MANIFEST}")
-    else:
-        for entry in manifest_entries():
-            source = Path(entry.get("input_path", ""))
-            if not source.is_file():
-                errors.append(f"missing template: {source}")
-
-    default = reg.get("default", {})
-    fallback = f"{default.get('scheme', 'ink')}-{default.get('bg', 'dark')}"
-    path = CURRENT if CURRENT.is_file() else PALETTES / f"{fallback}.json"
-    if not path.is_file():
-        errors.append(f"missing palette bundle: {path}")
-    else:
-        bundle = load_bundle(path)
-        try:
-            for entry in manifest_entries():
-                source = Path(entry.get("input_path", ""))
-                if source.is_file():
-                    render(source.read_text(), bundle)
-        except ThemeError as exc:
-            errors.append(str(exc))
-
-    for error in errors:
-        print(error, file=sys.stderr)
-    if errors:
-        return 1
-    print("theme: ok")
-    return 0
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="theme.py")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -774,11 +482,6 @@ def main(argv=None):
     p = sub.add_parser("render")
     p.set_defaults(func=cmd_render)
 
-    p = sub.add_parser("set")
-    p.add_argument("scheme", nargs="?")
-    p.add_argument("tone", nargs="?")
-    p.set_defaults(func=cmd_set)
-
     p = sub.add_parser("bg")
     p.add_argument("tone", nargs="?")
     p.set_defaults(func=cmd_bg)
@@ -786,11 +489,6 @@ def main(argv=None):
     p = sub.add_parser("apps")
     p.add_argument("mode", choices=("on", "off"))
     p.set_defaults(func=cmd_apps)
-
-    sub.add_parser("catalog").set_defaults(func=cmd_catalog)
-    sub.add_parser("list").set_defaults(func=cmd_list)
-    sub.add_parser("status").set_defaults(func=cmd_status)
-    sub.add_parser("check").set_defaults(func=cmd_check)
 
     args = parser.parse_args(argv)
     try:

@@ -270,7 +270,7 @@ in {
     expected = true;
   };
 
-  ## Template inputs and the scheme registry.
+  ## Template inputs and the minimal palette.
 
   # The renderer fails on a missing input instead of skipping it, and it can't
   # be handed a font, so no template may ask for one -- fonts come from Nix.
@@ -285,31 +285,22 @@ in {
     };
   };
 
-  # config/theme/schemes.json is the one list; every selectable scheme needs at
-  # least one canonical colors.toml, each file's mode has to match its tone, and
-  # palette.nix has to link every tone that exists.
-  testSchemeRegistryIsComplete = let
-    reg = fromJSON (readFile "${dir}/config/theme/schemes.json");
-    names = attrNames reg.schemes;
-    toneFile = name: mode: "${dir}/config/theme/themes/${name}-${mode}.toml";
-    tones = name: filter (mode: builtins.pathExists (toneFile name mode)) ["dark" "light"];
+  # The single minimal theme has both tones; each file's mode has to match its
+  # tone, and the module has to link both palette bundles.
+  testMinimalPaletteIsComplete = let
+    tones = ["dark" "light"];
+    toneFile = mode: "${dir}/config/theme/themes/minimal-${mode}.toml";
     c = presets.bare;
   in {
     expr = {
-      missing = concatMap (name: optional (tones name == []) (toneFile name "dark")) names;
-      modes =
-        concatMap
-        (name: map (mode: (fromTOML (readFile (toneFile name mode))).mode == mode) (tones name))
-        names;
-      links =
-        concatMap
-        (name: map (mode: c.home.stateLink ? "magi/theme/palettes/${name}-${mode}.json") (tones name))
-        names;
+      missing = filter (mode: !(builtins.pathExists (toneFile mode))) tones;
+      modes = map (mode: (fromTOML (readFile (toneFile mode))).mode == mode) tones;
+      links = map (mode: c.home.stateLink ? "magi/theme/palettes/${mode}.json") tones;
     };
     expected = {
       missing = [];
-      modes = map (_: true) (concatMap tones names);
-      links = map (_: true) (concatMap tones names);
+      modes = map (_: true) tones;
+      links = map (_: true) tones;
     };
   };
 }

@@ -691,8 +691,8 @@ do
           if colors_config.variant ~= vim.go.bg then
             colors_config.variant = vim.go.bg
             changed = true
-            if vim.fn.executable('background') == 1 then
-              vim.system({ 'background', vim.go.bg })
+            if vim.fn.executable('setbg') == 1 then
+              vim.system({ 'setbg', vim.go.bg })
             end
           end
 

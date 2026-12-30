@@ -138,7 +138,7 @@ def base(bg, fg, accent, red, light):
         "scrim": "#000000",
         "shadow": "#000000",
         "source_color": accent,
-        # UI tokens read by templates and the theme catalog.
+        # UI tokens read by templates.
         "cream": fg,
         "bright": lighten(fg, 0.35) if not light else darken(fg, 0.35),
         "subtle": mix(fg, bg, 0.22),
@@ -180,17 +180,14 @@ def finalize(p):
     return p
 
 
-def theme_bundle(colors, key, source, scheme, tone, editor="generated"):
+def theme_bundle(colors, key, tone):
     """A full shell bundle from a terminal-shaped palette."""
     bg, fg = colors["background"], colors["foreground"]
     p = finalize(base(bg, fg, colors["accent"], colors["ansi"][1], tone == "light"))
     return {
         **p,
         "key": key,
-        "source": source,
-        "scheme": scheme,
         "tone": tone,
-        "editor": editor,
         "terminal": {
             field: colors[field]
             for field in (
@@ -204,19 +201,6 @@ def theme_bundle(colors, key, source, scheme, tone, editor="generated"):
             )
         },
     }
-
-
-def load_registry(path):
-    """The scheme registry as {name: {...}}."""
-    import json
-
-    data = json.loads(Path(path).read_text())
-    if not isinstance(data.get("schemes"), dict):
-        raise SystemExit(f"{path}: no schemes object")
-    for name, spec in data["schemes"].items():
-        if not isinstance(spec, dict):
-            raise SystemExit(f"{path}: {name} is not an object")
-    return data
 
 
 def read_colors_toml(path):

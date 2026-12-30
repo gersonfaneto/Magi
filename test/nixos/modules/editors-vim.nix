@@ -10,6 +10,7 @@
   pkgs,
   flake,
   system,
+  dir,
   ...
 }:
 with lib; let
@@ -89,21 +90,16 @@ in {
     expected = map (_: true) (lib.range 1 27);
   };
 
-  # The pipeline registers generated.lua in nvim's site dir for schemes without
-  # a curated colorscheme; curated schemes still come from config/nvim/colors
-  # and the everforest/gruvbox-material plugins.
-  testNvimRegistersGeneratedTemplate = {
-    expr = let
-      t = on.modules.theme.files.nvim;
-    in {
+  # The minimal colorscheme ships in config/nvim/colors, so the pipeline no
+  # longer registers a generated colorscheme template.
+  testNvimUsesBundledMinimalColorscheme = {
+    expr = {
       registered = on.modules.theme.files ? nvim;
-      generated = hasSuffix "/nvim/site/colors/ink.lua" t.output_path;
-      notInCheckout = !(hasPrefix "${on.magi.dir}/" t.output_path);
+      shipped = builtins.pathExists "${dir}/config/nvim/colors/minimal.vim";
     };
     expected = {
-      registered = true;
-      generated = true;
-      notInCheckout = true;
+      registered = false;
+      shipped = true;
     };
   };
 

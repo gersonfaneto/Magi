@@ -1,12 +1,10 @@
 """Build-time checks for the palette generator and template renderer.
 
-Run with the repository root as the only argument. It builds every Nix-owned
-bundle, renders every registered template against each one, and fails on an
-unknown token, a leftover placeholder or a missing scheme variant.
+Run with the repository root as the only argument. It builds the Nix-owned
+dark and light bundles, renders every registered template against each one,
+and fails on an unknown token, a leftover placeholder or a missing tone.
 """
 
-import contextlib
-import io
 import json
 import re
 import subprocess
@@ -19,9 +17,10 @@ scripts = root / "config" / "theme" / "scripts"
 sys.path.insert(0, str(scripts))
 
 import theme as pipeline  # noqa: E402
-from themelib import load_registry  # noqa: E402
 
 templates = sorted(root.glob("config/**/*.template.*"))
+tones = ("dark", "light")
+themes = root / "config" / "theme" / "themes"
 
 errors = []
 
@@ -33,30 +32,67 @@ def fail(message):
 if not templates:
     fail("no templates found")
 
-
-registry_path = root / "config/theme/schemes.json"
-try:
-    registry = load_registry(registry_path)
-except SystemExit as exc:
-    fail(str(exc))
-    print("\n".join(errors), file=sys.stderr)
-    raise SystemExit(1)
-
-schemes = registry["schemes"]
-
-tones = {}
-for name in schemes:
-    tones[name] = [
-        mode
-        for mode in ("dark", "light")
-        if (root / "config/theme/themes" / f"{name}-{mode}.toml").is_file()
-    ]
-    if not tones[name]:
-        fail(f"missing scheme: config/theme/themes/{name}-dark.toml")
+for tone in tones:
+    path = themes / f"minimal-{tone}.toml"
+    if not path.is_file():
+        fail(f"missing palette: config/theme/themes/{path.name}")
 
 for path in templates:
     if not path.is_file():
         fail(f"missing template: {path}")
+
+expected_terminal = {
+    "dark": {
+        "background": "#0d0d0d",
+        "foreground": "#ffffff",
+        "cursor": "#ffffff",
+        "selection_background": "#ffffff",
+        "selection_foreground": "#000000",
+        "ansi": [
+            "#404040",
+            "#a4a4a4",
+            "#b6b6b6",
+            "#cecece",
+            "#8d8d8d",
+            "#9b9b9b",
+            "#b0b0b0",
+            "#ececec",
+            "#5c5c5c",
+            "#a4a4a4",
+            "#b6b6b6",
+            "#cecece",
+            "#8d8d8d",
+            "#9b9b9b",
+            "#b0b0b0",
+            "#ffffff",
+        ],
+    },
+    "light": {
+        "background": "#ffffff",
+        "foreground": "#000000",
+        "cursor": "#000000",
+        "selection_background": "#1a1a1a",
+        "selection_foreground": "#ffffff",
+        "ansi": [
+            "#c0c0c0",
+            "#2a2a2a",
+            "#3a3a3a",
+            "#4a4a4a",
+            "#1a1a1a",
+            "#2e2e2e",
+            "#3e3e3e",
+            "#000000",
+            "#c0c0c0",
+            "#2a2a2a",
+            "#3a3a3a",
+            "#4a4a4a",
+            "#1a1a1a",
+            "#2e2e2e",
+            "#3e3e3e",
+            "#000000",
+        ],
+    },
+}
 
 with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp)
@@ -65,9 +101,7 @@ with tempfile.TemporaryDirectory() as tmp:
             sys.executable,
             str(scripts / "palette.py"),
             "--themes",
-            str(root / "config/theme/themes"),
-            "--schemes",
-            str(registry_path),
+            str(themes),
             "--out",
             str(out),
         ],
@@ -76,19 +110,31 @@ with tempfile.TemporaryDirectory() as tmp:
     )
 
     bundles = sorted(out.glob("*.json"))
-    expected = sum(len(modes) for modes in tones.values())
-    if len(bundles) != expected:
-        fail(f"generated {len(bundles)} bundles, expected {expected}")
+    expected_names = sorted(f"{tone}.json" for tone in tones)
+    if [path.name for path in bundles] != expected_names:
+        fail(f"generated {[p.name for p in bundles]}, expected {expected_names}")
 
-    for bundle_path in bundles:
+    for tone in tones:
+        bundle_path = out / f"{tone}.json"
+        if not bundle_path.is_file():
+            continue
         bundle = json.loads(bundle_path.read_text())
-        for role in ("background", "surface", "primary", "cream", "tone", "editor"):
+        for role in ("background", "surface", "primary", "cream", "tone"):
             if role not in bundle:
                 fail(f"{bundle_path.name}: missing {role}")
+        if bundle.get("tone") != tone:
+            fail(f"{bundle_path.name}: wrong tone {bundle.get('tone')!r}")
         terminal = bundle.get("terminal") or {}
-        if len(terminal.get("ansi") or []) != 16:
+        ansi = terminal.get("ansi") or []
+        if len(ansi) != 16:
             fail(f"{bundle_path.name}: terminal needs 16 ANSI colours")
-        foot = out / "foot" / f"{bundle['key']}.ini"
+        for key, value in expected_terminal[tone].items():
+            if terminal.get(key) != value:
+                fail(
+                    f"{bundle_path.name}: terminal.{key} is {terminal.get(key)!r}, "
+                    f"expected {value!r}"
+                )
+        foot = out / "foot" / f"{tone}.ini"
         if not foot.is_file():
             fail(f"{foot.name}: missing generated foot palette")
         elif len(re.findall(r"^(?:regular|bright)\d=", foot.read_text(), re.M)) != 16:
@@ -103,33 +149,6 @@ with tempfile.TemporaryDirectory() as tmp:
                 continue
             if "{{" in text:
                 fail(f"{template.name} with {bundle_path.name}: leftover token")
-
-    # A runtime bundle may still be older than the current manifest;
-    # complete_bundle has to fill shared template roles or a theme switch
-    # breaks rendering.
-    seed = json.loads(bundles[0].read_text())
-    runtime = {
-        "key": "runtime",
-        "source": "scheme",
-        "scheme": "nano",
-        "tone": "dark",
-        "editor": "generated",
-        "surface": "#101010",
-        "surface_container": "#181818",
-        "primary": "#e0563b",
-        "primary_container": "#7a2a1a",
-        "on_primary_container": "#ffb38a",
-        "cream": "#e6d6cb",
-        "terminal": seed["terminal"],
-    }
-    runtime = pipeline.complete_bundle(runtime)
-    for template in templates:
-        if not template.is_file():
-            continue
-        try:
-            pipeline.render(template.read_text(), runtime)
-        except Exception as exc:  # noqa: BLE001
-            fail(f"{template.name} with a runtime bundle: {exc}")
 
     # Two targets writing the same file (or into the live checkout) would make
     # the renderer's result depend on Nix attribute ordering.
@@ -183,70 +202,22 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         pipeline.MANIFEST = original_manifest
 
-    # Old palette modes and manual controls are gone. read_flags drops them
-    # from the persisted file so a consumer cannot keep reading a removed mode.
     original_flags = pipeline.FLAGS
     try:
-        for legacy in ("static", "manual", "dynamic"):
-            flags_path = out / f"{legacy}-flags.json"
-            flags_path.write_text(
-                json.dumps(
-                    {
-                        "paletteMode": legacy,
-                        "scheme": "nano",
-                        "bg": "dark",
-                        "manualHue": 30,
-                        "manualDark": True,
-                        "manualSat": 0.5,
-                    }
-                )
-            )
-            pipeline.FLAGS = flags_path
-            migrated = pipeline.read_flags()
-            persisted = json.loads(flags_path.read_text())
-            if migrated.get("scheme") != "nano" or persisted.get("scheme") != "nano":
-                fail(f"{legacy} migration lost the scheme")
-            for key in pipeline.REMOVED_FLAGS:
-                if key in migrated or key in persisted:
-                    fail(f"{legacy} migration kept {key}")
+        pipeline.FLAGS = out / "flags.json"
+        if pipeline.read_flags() != {"bg": "dark", "appTheme": False}:
+            fail("read_flags did not fall back to the default bg/appTheme flags")
     finally:
         pipeline.FLAGS = original_flags
 
-    with contextlib.redirect_stderr(io.StringIO()):
+    # Unknown roles must fail loudly rather than reach a config file.
+    if bundles:
         try:
-            pipeline.main(["source", "dynamic"])
-        except SystemExit:
+            pipeline.render("{{colors.not_a_role.hex}}", json.loads(bundles[0].read_text()))
+        except pipeline.ThemeError:
             pass
         else:
-            fail("source command still exists")
-
-    # `magi theme list` reads this catalog instead of parsing TOMLs itself.
-    original_palettes = pipeline.PALETTES
-    try:
-        pipeline.PALETTES = out
-        captured = io.StringIO()
-        with contextlib.redirect_stdout(captured):
-            pipeline.cmd_catalog(None)
-        catalog = json.loads(captured.getvalue())
-        if len(catalog.get("themes") or []) != len(schemes):
-            fail("theme catalog has the wrong scheme count")
-        for theme in catalog.get("themes") or []:
-            if not theme.get("tones"):
-                fail(f"theme catalog: {theme.get('name')} has no tones")
-            for tone in theme.get("tones") or []:
-                for role in ("tone", "background", "surface", "primary", "cream"):
-                    if not tone.get(role):
-                        fail(f"theme catalog: {theme.get('name')} missing {role}")
-    finally:
-        pipeline.PALETTES = original_palettes
-
-    # Unknown roles must fail loudly rather than reach a config file.
-    try:
-        pipeline.render("{{colors.not_a_role.hex}}", json.loads(bundles[0].read_text()))
-    except pipeline.ThemeError:
-        pass
-    else:
-        fail("unknown role did not raise")
+            fail("unknown role did not raise")
 
     # Only the TUI handles SIGUSR2; the service and one-shot subcommands must
     # not be signalled, or they would take the default action and die.
@@ -266,4 +237,4 @@ if errors:
     print("\n".join(errors), file=sys.stderr)
     raise SystemExit(1)
 
-print(f"theme: {len(bundles)} bundles, {len(templates)} templates ok")
+print(f"theme: {len(tones)} bundles, {len(templates)} templates ok")

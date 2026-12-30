@@ -44,11 +44,12 @@
 (deftest completion/theme-arg
   (test (offers? (magi "themearg" "") "theme-commands") true)
   (test (magi "themearg" "bg" "") @["WANT[backgrounds] light dark"])
-  (test (magi "themearg" "set" "") @["WANT[schemes] -a schemes"])
-  (test (magi "themearg" "set" "nano" "") @["WANT[tones] -a tones"])
-  # Past the two values set takes, zsh is on its own.
-  (test (magi "themearg" "set" "nano" "dark" "") @[])
-  (test (magi "themearg" "list" "") @[]))
+  (test (magi "themearg" "apps" "") @["WANT[app-themes] on off"])
+  # Past the value each takes, zsh is on its own.
+  (test (magi "themearg" "bg" "light" "") @[])
+  (test (magi "themearg" "apps" "on" "") @[])
+  (test (magi "themearg" "apply" "") @[])
+  (test (magi "themearg" "render" "") @[]))
 
 (deftest completion/ssh-target
   # @ssh-target completes both halves of `lab fs [user@]host[:/path]`, ala _ssh

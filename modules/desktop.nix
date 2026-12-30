@@ -18,9 +18,19 @@ with self.lib; let
       };
     })
     cfg.keybindings;
+
+  stringArray = values:
+    if values == []
+    then gvariant.mkEmptyArray gvariant.type.string
+    else gvariant.mkArray values;
 in {
   options.modules.desktop = {
     enable = mkBoolOpt false;
+    extensions =
+      mkOpt'
+      (types.attrsOf types.package)
+      {}
+      "GNOME shell extensions to install and enable, keyed by UUID";
     keybindings =
       mkOpt'
       (types.attrsOf (types.submodule {
@@ -41,15 +51,18 @@ in {
 
       magi.desktop = "gnome";
 
+      modules.desktop.extensions."caffeine@patapon.info" = pkgs.gnomeExtensions.caffeine;
+
       # sound effects and notifications used by magi scripts and hooks
       magi.info.audio.player = "${pkgs.sox}/bin/play";
-      environment.systemPackages = with pkgs; [
-        libnotify
-        noto-fonts-color-emoji
-        sox
-        wl-clipboard
-        gnomeExtensions.caffeine
-      ];
+      environment.systemPackages = with pkgs;
+        [
+          libnotify
+          noto-fonts-color-emoji
+          sox
+          wl-clipboard
+        ]
+        ++ attrValues cfg.extensions;
 
       programs.dconf.enable = true;
     }
@@ -71,6 +84,8 @@ in {
                 disable-external = true;
               };
               "org/gnome/shell" = {
+                enabled-extensions = stringArray (attrNames cfg.extensions);
+                disabled-extensions = stringArray [];
                 disabled-open-search-providers = mkArray [
                   "org.gnome.Settings.desktop"
                   "org.gnome.Nautilus.desktop"
@@ -83,6 +98,12 @@ in {
                 ];
               };
 
+              "org/gnome/shell/extensions/caffeine" = {
+                show-indicator = "always";
+                show-toggle = true;
+                enable-mpris = true;
+              };
+
               # Keyboard layout normally comes from system configuration, but
               # GNOME needs it as an input source to use it on Wayland.
               "org/gnome/desktop/input-sources" = {
@@ -91,18 +112,19 @@ in {
                 ];
               };
 
+              # Super+Space normally cycles input sources in GNOME.
+              "org/gnome/desktop/wm/keybindings" = {
+                switch-input-source = mkEmptyArray type.string;
+                switch-input-source-backward = mkEmptyArray type.string;
+              };
+
               # IBus also claims Super+space by default; leave it to Vicinae.
               "org/freedesktop/ibus/general/hotkey" = {
                 triggers = mkEmptyArray type.string;
               };
 
               "org/gnome/settings-daemon/plugins/media-keys" = {
-                custom-keybindings = let
-                  paths = map keybindingPath (attrNames cfg.keybindings);
-                in
-                  if paths == []
-                  then mkEmptyArray type.string
-                  else mkArray paths;
+                custom-keybindings = stringArray (map keybindingPath (attrNames cfg.keybindings));
               };
             })
             // keybindingSettings;

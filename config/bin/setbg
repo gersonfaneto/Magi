@@ -7,10 +7,10 @@
 #   setbg [light|dark]
 #
 # DESCRIPTION:
-#   Picks the light or dark variant of the active scheme and re-renders every
-#   consumer through theme.py. With no argument, the registry's default tone is
-#   used. This switches the palette source to "scheme", the only source with a
-#   light/dark pair.
+#   Picks the light or dark palette bundle and re-renders every consumer
+#   through theme.py: foot, highlight, tmux, fzf and the zsh shell (prompt,
+#   dircolors, syntax highlighting and autosuggestions). With no argument, the
+#   dark bundle is used.
 #
 # ARGUMENTS:
 #   * BG @arg-bg  'light' or 'dark'.

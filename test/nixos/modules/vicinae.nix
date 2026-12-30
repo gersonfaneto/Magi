@@ -17,6 +17,14 @@ with lib; let
     any (db: (db.${group}.${key} or null) == value) settings;
   hasKey = group: key:
     any (db: (db.${group} or {}).${key} or null != null) settings;
+  arrayHas = group: key: needle:
+    any (
+      db: let
+        value = (db.${group} or {}).${key} or null;
+      in
+        value != null && hasInfix "'${needle}'" (toString value)
+    )
+    settings;
 in {
   testVicinaeInstallsPackageAndGnomeExtension = {
     expr = {
@@ -31,7 +39,7 @@ in {
 
   testVicinaeBindsSuperSpace = {
     expr = {
-      enabled = hasKey "org/gnome/shell" "enabled-extensions";
+      enabled = arrayHas "org/gnome/shell" "enabled-extensions" "vicinae@dagimg-dot";
       shortcut = has "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vicinae" "binding" "<Super>space";
       keys = hasKey "org/gnome/settings-daemon/plugins/media-keys" "custom-keybindings";
       inputSources = hasKey "org/gnome/desktop/wm/keybindings" "switch-input-source" && hasKey "org/gnome/desktop/wm/keybindings" "switch-input-source-backward";

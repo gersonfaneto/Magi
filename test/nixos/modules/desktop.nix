@@ -13,6 +13,22 @@ with lib; let
     any (db: (db.${group}.${key} or null) == value) settings;
   hasKey = group: key:
     any (db: (db.${group} or {}).${key} or null != null) settings;
+  arrayHas = group: key: needle:
+    any (
+      db: let
+        value = (db.${group} or {}).${key} or null;
+      in
+        value != null && hasInfix "'${needle}'" (toString value)
+    )
+    settings;
+  arrayEmpty = group: key:
+    any (
+      db: let
+        value = (db.${group} or {}).${key} or null;
+      in
+        value != null && toString value == "@as []"
+    )
+    settings;
 in {
   testGnomeIsTheOnlyDesktopSession = {
     expr = {
@@ -59,14 +75,26 @@ in {
   };
 
   testIbusDoesNotGrabSuperSpace = {
-    expr =
-      any (
-        db: let
-          triggers = (db."org/freedesktop/ibus/general/hotkey" or {}).triggers or null;
-        in
-          triggers != null && toString triggers == "@as []"
-      )
-      settings;
+    expr = arrayEmpty "org/freedesktop/ibus/general/hotkey" "triggers";
     expected = true;
+  };
+
+  testCaffeineExtensionIsInstalledAndEnabled = {
+    expr = {
+      installed = any (p: hasInfix "caffeine" (p.name or "")) on.environment.systemPackages;
+      enabled = arrayHas "org/gnome/shell" "enabled-extensions" "caffeine@patapon.info";
+      noDisabled = arrayEmpty "org/gnome/shell" "disabled-extensions";
+      indicator = has "org/gnome/shell/extensions/caffeine" "show-indicator" "always";
+      toggle = has "org/gnome/shell/extensions/caffeine" "show-toggle" true;
+      mpris = has "org/gnome/shell/extensions/caffeine" "enable-mpris" true;
+    };
+    expected = {
+      installed = true;
+      enabled = true;
+      noDisabled = true;
+      indicator = true;
+      toggle = true;
+      mpris = true;
+    };
   };
 }

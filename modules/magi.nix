@@ -213,9 +213,5 @@ in {
 
     # For `magi wm play-sound`, and anything else that speaks sound themes.
     home.dataLink."sounds/magi" = "${cfg.dir}/assets/sounds";
-
-    # Bundled theme wallpapers, kept live with the checkout so a wallpaper edit
-    # does not wait for a rebuild.
-    home.dataLink."magi/wallpapers" = "${cfg.dir}/assets/wallpapers";
   };
 }

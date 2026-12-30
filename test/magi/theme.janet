@@ -19,7 +19,7 @@
 # python3 and always fails, which is all this needs to know.
 (deftest theme/exit-status
   (with-envvars ["XDG_BIN_HOME" stub]
-    (test (status "list") 3)
+    (test (status "apply") 3)
     (test (status "bogus") 3))
   # No subcommand is a usage error, not a successful no-op.
   (test (status) 127))

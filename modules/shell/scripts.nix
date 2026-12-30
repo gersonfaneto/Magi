@@ -6,8 +6,8 @@
 # edit takes effect without a rebuild. The md2* frontends ride on
 # modules.shell.pandoc's data dir ($XDG_DATA_HOME/pandoc).
 #
-# setcolor/setbg (with their getbg/suggestbg/checkbg/syncbg helpers) are thin
-# frontends to `magi theme`, which renders the active palette for every app.
+# setbg (with its getbg/suggestbg/checkbg/syncbg helpers) is a thin frontend to
+# `magi theme`, which renders the active palette for every app.
 {
   self,
   lib,
@@ -49,7 +49,6 @@ with self.lib; let
     "run" # compile-and-run a C/C++ file
     "serve" # serve a directory over HTTP
     "setbg" # set the light/dark tone for the whole desktop
-    "setcolor" # set the colorscheme for the whole desktop
     "showcolors" # print the terminal's 16 colors
     "suggestbg" # print the bg suggested by sunrise/sunset (or the clock)
     "syncbg" # sync apps' bg with the system bg

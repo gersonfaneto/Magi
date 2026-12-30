@@ -3,8 +3,8 @@
 
 theme.py owns the palette bundle and writes it to current.json. This script
 turns that bundle into the named GTK colours and the alternating
-Magi-a/b GTK3 wrapper, so desktop apps follow the same curated scheme as
-the terminal and shell. It never derives a palette from a wallpaper.
+Magi-a/b GTK3 wrapper, so desktop apps follow the same palette as the terminal
+and shell. It never derives a palette from a wallpaper.
 """
 import colorsys
 import fcntl
@@ -27,15 +27,15 @@ FLATPAK_FS = ["xdg-config/gtk-4.0:ro", "xdg-data/themes:ro"]
 IFACE = "org.gnome.desktop.interface"
 MARK = "/** Magi app theme, turn it off with magi theme apps off */\n"
 MAGI_THEMES = ["Magi-a", "Magi-b", "Magi-base", "Magi-base-dark"]
-# The default scheme's bundle, used only when App theme is switched on before
+# The minimal dark bundle, used only when App theme is switched on before
 # theme.py has written current.json.
-DEFAULT_FALLBACK = {"surface": "#000000", "surface_container_low": "#0E0E0E", "surface_container": "#1A1A1A",
-                    "surface_container_high": "#2A2A2A", "outline_variant": "#4A4A4A", "primary": "#D71921",
-                    "cream": "#F2F2F2", "bright": "#FFFFFF"}
+DEFAULT_FALLBACK = {"surface": "#0D0D0D", "surface_container_low": "#0D0D0D", "surface_container": "#1A1A1A",
+                    "surface_container_high": "#2A2A2A", "outline_variant": "#404040", "primary": "#FFFFFF",
+                    "cream": "#FFFFFF", "bright": "#FFFFFF"}
 
 
 def current_bundle():
-    """The bundle theme.py last applied, so GTK follows the active scheme."""
+    """The bundle theme.py last applied, so GTK follows the active tone."""
     try:
         return json.loads(CURRENT.read_text())
     except (OSError, ValueError):

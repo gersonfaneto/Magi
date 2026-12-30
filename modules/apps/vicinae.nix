@@ -33,10 +33,7 @@ in {
 
   config = mkIf cfg.enable (mkMerge [
     {
-      environment.systemPackages = [
-        configured
-        self.packages.vicinae-gnome-extension
-      ];
+      environment.systemPackages = [configured];
 
       # Vicinae's bundled input server needs a capability for clipboard and
       # snippet pasting. The package already points at this wrapper path.
@@ -73,28 +70,7 @@ in {
 
       # The companion extension provides window and clipboard APIs and makes
       # the launcher float above GNOME Shell like a layer-shell app.
-      programs.dconf.profiles.user.databases = [
-        {
-          settings = with lib.gvariant; {
-            "org/gnome/shell".enabled-extensions = mkArray [
-              "vicinae@dagimg-dot"
-              "caffeine@patapon.info"
-            ];
-
-            "org/gnome/shell/extensions/caffeine" = {
-              show-indicator = "always";
-              show-toggle = true;
-              enable-mpris = true;
-            };
-
-            # Super+Space normally cycles input sources in GNOME.
-            "org/gnome/desktop/wm/keybindings" = {
-              switch-input-source = mkEmptyArray type.string;
-              switch-input-source-backward = mkEmptyArray type.string;
-            };
-          };
-        }
-      ];
+      modules.desktop.extensions."vicinae@dagimg-dot" = self.packages.vicinae-gnome-extension;
     }
   ]);
 }

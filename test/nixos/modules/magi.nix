@@ -156,7 +156,6 @@ in {
         modulesDir
         ;
       sounds = moved.home.dataLink."sounds/magi";
-      wallpapers = moved.home.dataLink."magi/wallpapers";
       hooks = hasPrefix "/elsewhere/hosts/" (head moved.magi.hookPaths);
     };
     expected = {
@@ -165,7 +164,6 @@ in {
       configDir = "/elsewhere/config";
       modulesDir = "/elsewhere/modules";
       sounds = "/elsewhere/assets/sounds";
-      wallpapers = "/elsewhere/assets/wallpapers";
       hooks = true;
     };
   };

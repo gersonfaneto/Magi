@@ -2,9 +2,9 @@
 # vim:ft=zsh:et:ts=2:sw=2:sts=2:
 # Print the system background mode for this desktop.
 #
-# The applied palette bundle is the source of truth: theme.py resolves the
-# selected scheme into current.json, whose tone is what every surface is
-# actually wearing. Fall back to the flags file, then gsettings
+# The applied palette bundle is the source of truth: theme.py copies the
+# selected dark/light bundle into current.json, whose tone is what every
+# surface is actually wearing. Fall back to the flags file, then gsettings
 # (GTK apps), then the time of day (suggestbg).
 
 STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}

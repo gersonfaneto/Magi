@@ -52,14 +52,6 @@ in {
     # store. Interactive shells still alias vim -> nvim below.
     home.file.".vimrc".source = "${self.configDir}/vim/vimrc";
 
-    # The ink colorscheme is rendered from the active palette into nvim's site
-    # dir; it is never written into the checkout. config/nvim/colors/default.lua
-    # stays as the plain fallback for a bare nvim.
-    modules.theme.files.nvim = {
-      input_path = "${config.magi.configDir}/theme/ink.template.lua";
-      output_path = "${config.home.dataDir}/nvim/site/colors/ink.lua";
-    };
-
     environment.shellAliases = {
       vim = "nvim";
       v = "nvim";
