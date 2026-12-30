@@ -219,6 +219,67 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             fail("unknown role did not raise")
 
+    # apply_appearance must overwrite stale user GSettings for cursor, icons
+    # and fonts, not just rely on the dconf system defaults.
+    info = out / "info.json"
+    info.write_text(
+        json.dumps(
+            {
+                "theme": {
+                    "icons": "Papirus-Dark",
+                    "cursor": {"name": "WhiteSur-cursors", "size": 32},
+                    "fonts": {"sans": "Fira Sans", "mono": "Monaspace Krypton"},
+                }
+            }
+        )
+    )
+    seen = []
+    original_info = pipeline.INFO
+    original_which = pipeline.shutil.which
+    original_run = pipeline.subprocess.run
+
+    def fake_which(name):
+        return "/usr/bin/gsettings" if name == "gsettings" else None
+
+    def fake_run(cmd, *args, **kwargs):
+        seen.append(tuple(cmd))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    try:
+        pipeline.INFO = info
+        pipeline.shutil.which = fake_which
+        pipeline.subprocess.run = fake_run
+        pipeline.apply_appearance()
+    finally:
+        pipeline.INFO = original_info
+        pipeline.shutil.which = original_which
+        pipeline.subprocess.run = original_run
+
+    expected_gsettings = {
+        ("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", "WhiteSur-cursors"),
+        ("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", "32"),
+        ("gsettings", "set", "org.gnome.desktop.interface", "icon-theme", "Papirus-Dark"),
+        ("gsettings", "set", "org.gnome.desktop.interface", "font-name", "Fira Sans 11"),
+        ("gsettings", "set", "org.gnome.desktop.interface", "document-font-name", "Fira Sans 12"),
+        (
+            "gsettings",
+            "set",
+            "org.gnome.desktop.interface",
+            "monospace-font-name",
+            "Monaspace Krypton 11",
+        ),
+        (
+            "gsettings",
+            "set",
+            "org.gnome.desktop.wm.preferences",
+            "titlebar-font",
+            "Fira Sans Bold 11",
+        ),
+    }
+    missing = sorted(expected_gsettings - set(seen))
+    if missing:
+        fail(f"apply_appearance missed gsettings calls: {missing}")
+
     # Only the TUI handles SIGUSR2; the service and one-shot subcommands must
     # not be signalled, or they would take the default action and die.
     for args, expected in (

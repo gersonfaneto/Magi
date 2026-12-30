@@ -100,6 +100,32 @@ in {
     };
   };
 
+  # GNOME interface fonts follow the theme options, not stock Adwaita names.
+  testFontsReachGnome = let
+    c = theme [
+      {
+        modules.theme.fonts.sans = "Test Sans";
+        modules.theme.fonts.mono = "Test Mono";
+      }
+    ];
+    settings = map (db: db.settings or {}) c.programs.dconf.profiles.user.databases;
+    has = group: key: value:
+      any (db: (db.${group}.${key} or null) == value) settings;
+  in {
+    expr = {
+      font = has "org/gnome/desktop/interface" "font-name" "Test Sans 11";
+      document = has "org/gnome/desktop/interface" "document-font-name" "Test Sans 12";
+      monospace = has "org/gnome/desktop/interface" "monospace-font-name" "Test Mono 11";
+      titlebar = has "org/gnome/desktop/wm/preferences" "titlebar-font" "Test Sans Bold 11";
+    };
+    expected = {
+      font = true;
+      document = true;
+      monospace = true;
+      titlebar = true;
+    };
+  };
+
   # bat's base16 theme emits terminal ANSI colours, so it follows the palette
   # without a generated theme or a cache rebuild.
   testBatUsesTerminalPalette = let

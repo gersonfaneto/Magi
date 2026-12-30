@@ -108,16 +108,25 @@ in {
 
     ## So GTK apps respect the session theme
     {
-      # GTK apps read icon-theme out of gsettings, so the default has to live
-      # in dconf to be found. The cursor rides along for anything that asks.
+      # GTK apps read these out of gsettings, so the defaults have to live in
+      # dconf to be found. theme.py re-applies them at login because stale
+      # values in the user database otherwise win forever.
       programs.dconf = {
         enable = true;
         profiles.user.databases = [
           {
-            settings."org/gnome/desktop/interface" = {
-              icon-theme = cfg.icons.name;
-              cursor-theme = cfg.cursor.name;
-              cursor-size = gvariant.mkInt32 cfg.cursor.size;
+            settings = {
+              "org/gnome/desktop/interface" = {
+                icon-theme = cfg.icons.name;
+                cursor-theme = cfg.cursor.name;
+                cursor-size = gvariant.mkInt32 cfg.cursor.size;
+                font-name = "${cfg.fonts.sans} 11";
+                document-font-name = "${cfg.fonts.sans} 12";
+                monospace-font-name = "${cfg.fonts.mono} 11";
+              };
+              "org/gnome/desktop/wm/preferences" = {
+                titlebar-font = "${cfg.fonts.sans} Bold 11";
+              };
             };
           }
         ];

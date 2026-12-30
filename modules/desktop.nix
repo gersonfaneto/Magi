@@ -24,6 +24,33 @@ let
     if values == []
     then gvariant.mkEmptyArray gvariant.type.string
     else gvariant.mkArray values;
+
+  xkb = config.services.xserver.xkb;
+  inputSource =
+    if xkb.variant == ""
+    then xkb.layout
+    else "${xkb.layout}+${xkb.variant}";
+  xkbOptions = filter (option: option != "") (splitString " " xkb.options);
+
+  workspaceBindings = listToAttrs (
+    concatMap (
+      n: let
+        index = toString n;
+      in [
+        (nameValuePair "switch-to-workspace-${index}" (gvariant.mkArray ["<Super>${index}"]))
+        (nameValuePair "move-to-workspace-${index}" (gvariant.mkArray ["<Shift><Super>${index}"]))
+      ]
+    ) (range 1 4)
+  );
+
+  applicationBindings = listToAttrs (
+    map (
+      n: let
+        index = toString n;
+      in
+        nameValuePair "switch-to-application-${index}" (stringArray [])
+    ) (range 1 4)
+  );
 in {
   options.modules.desktop = {
     enable = mkBoolOpt false;
@@ -75,9 +102,18 @@ in {
             (with lib.gvariant; {
               "org/gnome/mutter" = {
                 center-new-windows = true;
+                dynamic-workspaces = false;
+                edge-tiling = false;
                 # Keep bare Super from opening GNOME Overview; Vicinae owns
                 # Super+Space.
                 overlay-key = "";
+              };
+
+              "org/gnome/desktop/interface" = {
+                accent-color = "slate";
+                color-scheme = "prefer-dark";
+                enable-hot-corners = false;
+                gtk-key-theme = "Emacs";
               };
 
               # Do not keep a second search surface behind the GNOME overview.
@@ -99,6 +135,14 @@ in {
                 ];
               };
 
+              "org/gnome/shell/app-switcher" = {
+                current-workspace-only = true;
+              };
+
+              # Super+1..4 switch static workspaces, so they must not launch
+              # the corresponding favorite apps instead.
+              "org/gnome/shell/keybindings" = applicationBindings;
+
               "org/gnome/shell/extensions/caffeine" = {
                 show-indicator = "always";
                 show-toggle = true;
@@ -109,18 +153,24 @@ in {
               # GNOME needs it as an input source to use it on Wayland.
               "org/gnome/desktop/input-sources" = {
                 sources = mkArray [
-                  (mkTuple ["xkb" "br+thinkpad"])
+                  (mkTuple ["xkb" inputSource])
                 ];
+                xkb-options = stringArray xkbOptions;
               };
 
               # Super+Space normally cycles input sources in GNOME, and
-              # Alt+Escape cycles windows. Leave both to tmux/Vicinae.
-              "org/gnome/desktop/wm/keybindings" = {
-                cycle-windows = mkEmptyArray type.string;
-                cycle-windows-backward = mkEmptyArray type.string;
-                switch-input-source = mkEmptyArray type.string;
-                switch-input-source-backward = mkEmptyArray type.string;
-              };
+              # Alt+Escape cycles windows. Leave both to tmux/Vicinae. Static
+              # workspaces use Super+1..4 and Shift+Super+1..4, and Super+Q
+              # closes the focused window.
+              "org/gnome/desktop/wm/keybindings" =
+                {
+                  close = mkArray ["<Super>q"];
+                  cycle-windows = mkEmptyArray type.string;
+                  cycle-windows-backward = mkEmptyArray type.string;
+                  switch-input-source = mkEmptyArray type.string;
+                  switch-input-source-backward = mkEmptyArray type.string;
+                }
+                // workspaceBindings;
 
               # IBus also claims Super+space by default; leave it to Vicinae.
               "org/freedesktop/ibus/general/hotkey" = {

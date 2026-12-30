@@ -43,8 +43,7 @@ with builtins; {
     virt.docker.enable = true;
 
     apps = {
-      term.default = "kitty";
-      term.kitty.enable = true;
+      term.default = "foot";
       term.foot.enable = true;
 
       vicinae.enable = true;
@@ -127,6 +126,14 @@ with builtins; {
     programs.nix-ld.enable = true;
 
     console.keyMap = "br-abnt2";
+
+    # Keep GDM/XWayland and GNOME's Wayland input source on the same layout.
+    services.xserver.xkb = {
+      layout = "br";
+      variant = "thinkpad";
+      model = "pc105";
+      options = "terminate:ctrl_alt_bksp";
+    };
 
     # Tapping the power button should do nothing.
     services.logind.settings.Login.HandlePowerKey = "ignore";

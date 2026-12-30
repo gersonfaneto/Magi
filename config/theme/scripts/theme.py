@@ -387,26 +387,39 @@ def refresh_opencode():
 
 
 def apply_appearance():
-    """Point GNOME and GTK apps at the configured cursor and icon themes.
+    """Point GNOME and GTK apps at the configured theme, cursor and fonts.
 
     The NixOS dconf profile only supplies defaults, so a value already in the
     user database (from some old theme) would win forever. Writing it here on
-    every apply keeps the cursor and icons in step with the system config.
+    every apply keeps these settings in step with the system config.
     """
     try:
         theme = json.loads(INFO.read_text()).get("theme") or {}
     except (OSError, ValueError):
         return
     cursor = theme.get("cursor") or {}
+    fonts = theme.get("fonts") or {}
+    sans = fonts.get("sans")
+    mono = fonts.get("mono")
+    values = [
+        ("org.gnome.desktop.interface", "cursor-theme", cursor.get("name")),
+        ("org.gnome.desktop.interface", "cursor-size", cursor.get("size")),
+        ("org.gnome.desktop.interface", "icon-theme", theme.get("icons")),
+        ("org.gnome.desktop.interface", "font-name", f"{sans} 11" if sans else None),
+        ("org.gnome.desktop.interface", "document-font-name", f"{sans} 12" if sans else None),
+        ("org.gnome.desktop.interface", "monospace-font-name", f"{mono} 11" if mono else None),
+        (
+            "org.gnome.desktop.wm.preferences",
+            "titlebar-font",
+            f"{sans} Bold 11" if sans else None,
+        ),
+    ]
     if shutil.which("gsettings"):
-        for key, value in (
-            ("cursor-theme", cursor.get("name")),
-            ("icon-theme", theme.get("icons")),
-        ):
-            if not value:
+        for schema, key, value in values:
+            if value is None or value == "":
                 continue
             subprocess.run(
-                ["gsettings", "set", "org.gnome.desktop.interface", key, value],
+                ["gsettings", "set", schema, key, str(value)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=False,

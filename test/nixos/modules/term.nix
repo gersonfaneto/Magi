@@ -9,7 +9,7 @@ let
   on = evalConfig [
     {
       modules.desktop.enable = true;
-      modules.apps.term.default = "kitty";
+      modules.apps.term.default = "foot";
     }
   ];
   settings = map (db: db.settings or {}) on.programs.dconf.profiles.user.databases;
@@ -19,13 +19,13 @@ let
 in {
   testTerminalDefaultPublishesEnv = {
     expr = on.environment.sessionVariables.TERMINAL;
-    expected = "kitty";
+    expected = "foot";
   };
 
   testDefaultTerminalBindsSuperReturn = {
     expr = {
       binding = has "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/terminal" "binding" "<Super>Return";
-      command = has "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/terminal" "command" "kitty";
+      command = has "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/terminal" "command" "foot";
       name = has "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/terminal" "name" "Terminal";
     };
     expected = {
