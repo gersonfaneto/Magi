@@ -17,7 +17,8 @@
 }:
 with builtins;
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.xdg;
   home = config.home;
   # Kept $HOME-relative, like modules/home.nix, so a value isn't hard-coded to
@@ -204,60 +205,61 @@ in {
           #   to contain `Include /etc/ssh/ssh_config` to ensure system-wide
           #   settings are respected (ssh ignores the system config if -F is given,
           #   and it doesn't accept multiple).
-          environment.systemPackages = with pkgs;
-          with self.lib.pkgs; [
-            # Note to self: openssh's ssh-copy-id != pkgs.ssh-copy-id
-            (mkWrapper openssh ''
-              ${concatMapStrings wrapSshLike [
-                "ssh"
-                "scp"
-                "sftp"
-              ]}
-              # Given no arguments at all, ssh-add goes looking in ~/.ssh.
-              wrapProgram "$out/bin/ssh-add" \
-                --run ${escapeShellArg ''
-                dir="${sshConfigDir}"
-                args=()
-                if [ $# -eq 0 ]; then
-                  for f in ${keyFilesStr}; do
-                    [ -f "$dir/$f" ] && args+=("$dir/$f")
-                  done
-                  if [ ''${#args[@]} -gt 0 ]; then
-                    args=(-H "$dir/known_hosts" -H /etc/ssh/ssh_known_hosts "''${args[@]}")
-                  fi
-                fi
-              ''} \
-                --add-flags '"''${args[@]}"'
-              # Which key to hand over, which is a different question from which
-              # key to authenticate with, hence -i and not -o.
-              wrapProgram "$out/bin/ssh-copy-id" \
-                --run ${escapeShellArg ''
-                dir="${sshConfigDir}"
-                opts=()
-                case " $* " in
-                  *" -i "*) ;;
-                  *)
+          environment.systemPackages =
+            with pkgs;
+            with self.lib.pkgs; [
+              # Note to self: openssh's ssh-copy-id != pkgs.ssh-copy-id
+              (mkWrapper openssh ''
+                ${concatMapStrings wrapSshLike [
+                  "ssh"
+                  "scp"
+                  "sftp"
+                ]}
+                # Given no arguments at all, ssh-add goes looking in ~/.ssh.
+                wrapProgram "$out/bin/ssh-add" \
+                  --run ${escapeShellArg ''
+                  dir="${sshConfigDir}"
+                  args=()
+                  if [ $# -eq 0 ]; then
                     for f in ${keyFilesStr}; do
-                      [ -f "$dir/$f" ] && opts+=(-i "$dir/$f")
+                      [ -f "$dir/$f" ] && args+=("$dir/$f")
                     done
-                    ;;
-                esac
-              ''} \
-                --append-flags '"''${opts[@]}"'
-              # -R and -F are the two modes that edit known_hosts, and the only
-              # part of ssh-keygen I can talk out of ~/.ssh; everything else it
-              # writes still wants an explicit -f.
-              wrapProgram "$out/bin/ssh-keygen" \
-                --run ${escapeShellArg ''
-                args=()
-                case " $* " in
-                  *" -f "*) ;;
-                  *" -R "*|*" -F "*) args=(-f "${sshConfigDir}/known_hosts") ;;
-                esac
-              ''} \
-                --add-flags '"''${args[@]}"'
-            '')
-          ];
+                    if [ ''${#args[@]} -gt 0 ]; then
+                      args=(-H "$dir/known_hosts" -H /etc/ssh/ssh_known_hosts "''${args[@]}")
+                    fi
+                  fi
+                ''} \
+                  --add-flags '"''${args[@]}"'
+                # Which key to hand over, which is a different question from which
+                # key to authenticate with, hence -i and not -o.
+                wrapProgram "$out/bin/ssh-copy-id" \
+                  --run ${escapeShellArg ''
+                  dir="${sshConfigDir}"
+                  opts=()
+                  case " $* " in
+                    *" -i "*) ;;
+                    *)
+                      for f in ${keyFilesStr}; do
+                        [ -f "$dir/$f" ] && opts+=(-i "$dir/$f")
+                      done
+                      ;;
+                  esac
+                ''} \
+                  --append-flags '"''${opts[@]}"'
+                # -R and -F are the two modes that edit known_hosts, and the only
+                # part of ssh-keygen I can talk out of ~/.ssh; everything else it
+                # writes still wants an explicit -f.
+                wrapProgram "$out/bin/ssh-keygen" \
+                  --run ${escapeShellArg ''
+                  args=()
+                  case " $* " in
+                    *" -f "*) ;;
+                    *" -R "*|*" -F "*) args=(-f "${sshConfigDir}/known_hosts") ;;
+                  esac
+                ''} \
+                  --add-flags '"''${args[@]}"'
+              '')
+            ];
         }
     )
   ]);

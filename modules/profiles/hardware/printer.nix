@@ -9,7 +9,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   hardware = config.modules.profiles.hardware;
 in
   mkMerge [

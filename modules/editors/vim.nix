@@ -9,7 +9,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.editors.vim;
   # Nightly (0.13+) for config/nvim's vim.pack + latest APIs. Taken as a
   # package, not the input's overlay, which can mismatch the bundled

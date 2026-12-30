@@ -12,7 +12,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.theme;
 in {
   options.modules.theme = with types; {

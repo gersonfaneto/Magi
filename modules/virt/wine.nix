@@ -9,7 +9,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.virt.wine;
 in {
   options.modules.virt.wine = {

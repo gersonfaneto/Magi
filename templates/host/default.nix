@@ -45,7 +45,7 @@ with builtins; {
     desktop.enable = true; # false for a headless machine
     system.plymouth.enable = true;
     # theme = {
-    #   fonts.mono = "Iosevka Minimal";
+    #   fonts.mono = "JetBrainsMono Nerd Font";
     #   cursor = { name = "..."; package = pkgs....; size = 32; };
     # };
 

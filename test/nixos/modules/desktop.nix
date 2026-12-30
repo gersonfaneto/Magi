@@ -5,7 +5,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.desktop.enable = true;}];
   settings = map (db: db.settings or {}) on.programs.dconf.profiles.user.databases;
 

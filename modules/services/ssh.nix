@@ -6,7 +6,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.services.ssh;
 in {
   options.modules.services.ssh = {

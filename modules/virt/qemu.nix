@@ -6,7 +6,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.virt.qemu;
 in {
   options.modules.virt.qemu = {

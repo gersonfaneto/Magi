@@ -6,7 +6,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   secrets = config.age.secrets;
 in
   mkIf (elem "ts0" config.modules.profiles.networks) {

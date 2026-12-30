@@ -13,7 +13,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.shell.search;
 in {
   options.modules.shell.search = with types; {

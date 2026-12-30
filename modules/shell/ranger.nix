@@ -10,7 +10,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.shell.ranger;
 in {
   options.modules.shell.ranger = with types; {

@@ -7,7 +7,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.apps.browsers.helium;
 in {
   options.modules.apps.browsers.helium = with types; {

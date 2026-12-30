@@ -9,7 +9,8 @@
   system,
   ...
 }:
-with lib; let
+with lib;
+let
   pkg = flake.packages.${system}.nvim;
   deps = pkg.passthru.deps.packages;
   names = map (p: toLower (p.pname or p.name or "")) deps;

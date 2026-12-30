@@ -10,7 +10,8 @@
   pkgs,
   ...
 }:
-with lib; let
+with lib;
+let
   systems = {
     nes = {};
     psx = {};

@@ -6,7 +6,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.shell.zsh;
 in {
   options.modules.shell.zsh = with types; {

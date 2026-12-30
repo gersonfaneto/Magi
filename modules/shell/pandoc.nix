@@ -11,7 +11,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.shell.pandoc;
 in {
   options.modules.shell.pandoc = with types; {

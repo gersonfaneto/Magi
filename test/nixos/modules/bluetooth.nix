@@ -10,7 +10,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.profiles.hardware = ["bluetooth"];}];
   agent = on.systemd.user.services.bluetooth-agent;
 in {

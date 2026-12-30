@@ -8,7 +8,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.profiles.hardware = ["fingerprint"];}];
 in {
   testFprintdIsEnabled = {

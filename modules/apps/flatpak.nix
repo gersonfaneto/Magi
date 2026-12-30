@@ -10,7 +10,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.apps.flatpak;
 
   # Shared by the ensure unit and the on-gc hook. `system` is the generation

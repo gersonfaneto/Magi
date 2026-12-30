@@ -12,7 +12,8 @@
 }:
 with builtins;
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.home;
 
   fileType = with types;

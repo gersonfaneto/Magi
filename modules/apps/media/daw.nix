@@ -13,7 +13,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.apps.media.daw;
   # Every plugin format I care to support
   formats = [

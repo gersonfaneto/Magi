@@ -4,7 +4,8 @@
   config,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.modules.profiles;
   username = cfg.user;
   role = cfg.role;

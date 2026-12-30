@@ -7,7 +7,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.games.prism.enable = true;}];
   themes = [
     "Ore UI - Dark Amethyst"

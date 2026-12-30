@@ -10,7 +10,8 @@
   pkgs,
   ...
 }:
-with lib; let
+with lib;
+let
   probes = c: filterAttrs (p: _: hasInfix "probe/" p) c.home.link;
   stored = t: hasPrefix "${builtins.storeDir}/" t;
 in {

@@ -21,7 +21,8 @@
   flake,
 }:
 with builtins;
-with lib; let
+with lib;
+let
   dir = toString ../..;
   system = pkgs.stdenv.hostPlatform.system;
 in rec {

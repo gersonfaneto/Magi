@@ -9,7 +9,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.apps.media.cad;
   version = "5.2";
 in {

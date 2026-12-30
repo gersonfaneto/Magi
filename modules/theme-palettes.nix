@@ -11,7 +11,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   # Fixture snapshots (tests) may not carry the theme corpus; nothing to assert
   # or link there.
   hasTheme = builtins.pathExists "${self.configDir}/theme/themes/minimal-dark.toml";

@@ -10,7 +10,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.system.battery.enable = true;}];
   off = evalConfig [];
   laptop = evalConfig [{modules.profiles.hardware = ["pc/laptop"];}];

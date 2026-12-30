@@ -7,7 +7,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.apps.term.foot;
 in {
   options.modules.apps.term.foot = with types; {

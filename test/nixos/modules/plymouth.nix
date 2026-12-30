@@ -10,7 +10,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.system.plymouth.enable = true;}];
 
   # Driven through the hardware profile, the way a real host turns this on.

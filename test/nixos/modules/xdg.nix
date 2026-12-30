@@ -9,7 +9,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.xdg.ssh.enable = true;}];
 
   pkgsNamed = name: filter (p: (p.name or "") == name) on.environment.systemPackages;

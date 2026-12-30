@@ -13,7 +13,8 @@
   dir,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.editors.vim.enable = true;}];
   off = evalConfig [{modules.editors.vim.enable = false;}];
   nf = evalConfig [

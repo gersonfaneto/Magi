@@ -6,7 +6,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   hardware = config.modules.profiles.hardware;
 in
   mkIf (any (s: hasPrefix "gpu/amd" s) hardware) {

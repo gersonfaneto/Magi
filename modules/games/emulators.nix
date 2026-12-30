@@ -10,7 +10,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.games.emulators;
 
   # ES-DE's definitions (resources/systems/linux/es_systems.xml, 3.5.0), cut

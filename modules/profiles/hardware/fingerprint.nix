@@ -10,7 +10,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   # A fingerprint here only delays the password prompt: remote logins cannot
   # reach the reader, login covers getty, and the rest are account management
   # or services this flake does not use.

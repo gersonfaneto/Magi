@@ -5,7 +5,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.dev;
 in {
   options.modules.dev = {

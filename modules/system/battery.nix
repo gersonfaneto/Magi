@@ -13,7 +13,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.system.battery;
 
   # UPower's own action fires a little below the daemon's, so a dead daemon

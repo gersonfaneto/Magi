@@ -15,7 +15,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   # Hosts that cannot be evaluated right now, quarantined rather than guessed
   # at when the fix needs a hardware decision the test suite cannot make.
   broken = [];

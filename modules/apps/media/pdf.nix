@@ -7,7 +7,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.apps.media.pdf;
 in {
   options.modules.apps.media.pdf = with types; {

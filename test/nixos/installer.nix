@@ -10,7 +10,8 @@
   mkMagi,
   ...
 }:
-with lib; let
+with lib;
+let
   self = mkMagi {};
   layout = import ../../installer/disko-single.nix {
     device = "/dev/vda";

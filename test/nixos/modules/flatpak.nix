@@ -9,7 +9,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   on = evalConfig [{modules.apps.flatpak.enable = true;}];
   off = evalConfig [];
   service = on.systemd.services.magi-flatpak-ensure-packages;

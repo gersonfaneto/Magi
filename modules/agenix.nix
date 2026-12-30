@@ -8,7 +8,8 @@
 }:
 with builtins;
 with lib;
-with self.lib; let
+with self.lib;
+let
   hostKey = config.modules.agenix.hostKey;
 in {
   imports = [self.modules.agenix.age];

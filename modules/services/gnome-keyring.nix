@@ -7,7 +7,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.services.gnome-keyring;
   sshEnabled = config.modules.services.ssh.enable;
 in {

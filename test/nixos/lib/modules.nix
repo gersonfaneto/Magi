@@ -10,7 +10,8 @@
   magiLib,
   ...
 }:
-with lib; let
+with lib;
+let
   inherit (magiLib) mapModules mapModulesRec' modulePaths;
   fixtures = ./modules.d;
 in {

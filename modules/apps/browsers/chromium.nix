@@ -10,7 +10,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.apps.browsers.chromium;
 in {
   options.modules.apps.browsers.chromium = {

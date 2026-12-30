@@ -12,7 +12,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.games.sunshine;
   nvidia = any (hasPrefix "gpu/nvidia") config.modules.profiles.hardware;
 in {

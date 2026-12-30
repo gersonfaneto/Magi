@@ -11,7 +11,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.games.doom;
   steam = config.modules.apps.steam;
   libraryDir =

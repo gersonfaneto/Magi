@@ -12,7 +12,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.ai.claude;
   settingsFormat = pkgs.formats.json {};
 

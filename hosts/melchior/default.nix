@@ -119,7 +119,6 @@ with builtins; {
   ## Local config
   config = {pkgs, ...}: {
     modules.theme.fonts.extraPackages = [
-      self.packages.iosevka-minimal
       pkgs.monaspace
     ];
 

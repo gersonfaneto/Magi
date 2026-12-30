@@ -24,7 +24,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.ai;
 in {
   options.modules.ai = with types; {

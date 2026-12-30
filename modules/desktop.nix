@@ -7,7 +7,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.desktop;
 
   keybindingPath = name: "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/${name}/";

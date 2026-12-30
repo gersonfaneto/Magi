@@ -12,7 +12,8 @@
   dir,
   ...
 }:
-with lib; let
+with lib;
+let
   # The theme module no longer rides on a desktop; anything can ask for it.
   theme = modules: evalConfig modules;
 

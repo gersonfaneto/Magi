@@ -7,7 +7,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.apps.vicinae;
   package = self.inputs.vicinae.packages.default;
   settingsFormat = pkgs.formats.json {};

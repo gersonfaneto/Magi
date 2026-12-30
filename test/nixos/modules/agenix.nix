@@ -11,7 +11,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   dir = toString ./agenix.d;
   withSecrets =
     evalConfig'

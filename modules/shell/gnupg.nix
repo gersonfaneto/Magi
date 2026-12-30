@@ -6,7 +6,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.shell.gnupg;
 in {
   options.modules.shell.gnupg = with types; {

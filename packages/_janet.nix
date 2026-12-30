@@ -13,7 +13,8 @@
   jpm,
   gcc,
 }:
-with lib; let
+with lib;
+let
   # The janet libraries magi and everything it dispatches to need. Order matters:
   # janet-sh declares posix-spawn as a dependency.
   janetDeps = [

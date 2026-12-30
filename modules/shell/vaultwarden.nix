@@ -7,7 +7,8 @@
   ...
 }:
 with lib;
-with self.lib; let
+with self.lib;
+let
   cfg = config.modules.shell.vaultwarden;
   gpgPinentry = config.modules.shell.gnupg.pinentry;
   rbw = getExe pkgs.rbw;
