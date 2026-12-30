@@ -366,7 +366,7 @@ return {
       -- stylua: ignore start
       vim.keymap.set('n', '<Leader>gg',       '<CMD>Git<CR>',                                  { desc = 'Git summary' })
       vim.keymap.set('n', '<Leader>gd',       '<CMD>Gdiff<CR>',                                { desc = 'Git diff current file' })
-      vim.keymap.set('n', '<Leader>gw',       '<CMD>Git show<CR>',                             { desc = 'Git show latest commit' })
+      vim.keymap.set('n', '<Leader>gw',       '<CMD>Git show --show-signature<CR>',            { desc = 'Git show latest commit' })
       vim.keymap.set('n', '<Leader>gb',       '<CMD>Git branch<CR><Cmd>call search("^*")<CR>', { desc = 'Git list local branches' })
       vim.keymap.set('n', '<Leader>gc',       '<CMD>Git commit<CR>',                           { desc = 'Git commit' })
       vim.keymap.set('n', '<Leader>gP',       '<CMD>Git push<CR>',                             { desc = 'Git push' })
