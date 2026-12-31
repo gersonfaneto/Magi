@@ -22,6 +22,17 @@ renders every registered template at runtime: foot, highlight, tmux, fzf and
 zsh. The GNOME session runs it at login (`magi theme apply`), and
 `magi theme bg light|dark` toggles the tone by hand.
 
+GNOME Control Center's style toggle changes
+`org.gnome.desktop.interface color-scheme` (`prefer-dark` for dark;
+`default` or `prefer-light` for light). `theme.py` mirrors the active tone to
+that key on every apply, so `setbg` and `magi theme bg` move Control Center
+too. In the other direction, the `magi-theme-watch` user service runs
+`config/theme/scripts/gnome_watch.py`, which observes `color-scheme` and calls
+`theme.py`'s sync path to switch the whole palette. A shared lock keeps the
+watcher from reacting to `theme.py`'s own writes or to `apptheme.py`'s GTK4
+reload flip. `magi theme apps on|off` only controls the generated GTK palette;
+the light/dark scheme remains tied to the Magi tone.
+
 ## Generated outputs
 
 `packages/theme-palettes.nix` runs the builder and writes:

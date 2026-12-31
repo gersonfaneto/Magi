@@ -15,6 +15,7 @@ with lib;
 with self.lib;
 let
   cfg = config.modules.theme;
+  gsettingsSchemaDir = pkgs.glib.getSchemaPath pkgs.gsettings-desktop-schemas;
 in {
   options.modules.theme = with types; {
     fonts = {
@@ -134,7 +135,7 @@ in {
 
       environment.sessionVariables = {
         # nixpkgs ships schemas outside XDG_DATA_DIRS, so gsettings needs pointing.
-        GSETTINGS_SCHEMA_DIR = pkgs.glib.getSchemaPath pkgs.gsettings-desktop-schemas;
+        GSETTINGS_SCHEMA_DIR = gsettingsSchemaDir;
         XCURSOR_THEME = cfg.cursor.name;
         XCURSOR_SIZE = toString cfg.cursor.size;
       };
@@ -153,6 +154,7 @@ in {
           XDG_CONFIG_HOME = config.home.configDir;
           XDG_DATA_HOME = config.home.dataDir;
           XDG_STATE_HOME = config.home.stateDir;
+          GSETTINGS_SCHEMA_DIR = gsettingsSchemaDir;
         };
         path = [
           pkgs.coreutils
@@ -163,6 +165,35 @@ in {
           Type = "oneshot";
           RemainAfterExit = true;
           ExecStart = "${config.magi.bin} theme apply";
+        };
+      };
+
+      # Control Center's style toggle only changes color-scheme; watch it and
+      # sync the same tone into the Magi palette. theme.py's lock keeps its
+      # own updates and GTK4 reload flips from bouncing through this service.
+      systemd.user.services.magi-theme-watch = {
+        description = "Sync GNOME style changes with the Magi theme";
+        wantedBy = ["graphical-session.target"];
+        partOf = ["graphical-session.target"];
+        after = ["graphical-session.target" "magi-theme-apply.service"];
+        environment = {
+          XDG_BIN_HOME = config.home.binDir;
+          XDG_CACHE_HOME = config.home.cacheDir;
+          XDG_CONFIG_HOME = config.home.configDir;
+          XDG_DATA_HOME = config.home.dataDir;
+          XDG_STATE_HOME = config.home.stateDir;
+          GSETTINGS_SCHEMA_DIR = gsettingsSchemaDir;
+        };
+        path = [
+          pkgs.glib
+          pkgs.python3
+        ];
+        serviceConfig = {
+          # Go through magi so the watcher inherits the login PATH: syncing
+          # runs the same hooks, foot reload and nvim push as `magi theme bg`.
+          ExecStart = "${config.magi.bin} exec ${pkgs.python3}/bin/python3 ${config.magi.configDir}/theme/scripts/gnome_watch.py";
+          Restart = "always";
+          RestartSec = 2;
         };
       };
     })

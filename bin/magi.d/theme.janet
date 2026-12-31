@@ -12,9 +12,11 @@
 #   (prompt, dircolors, syntax highlighting and autosuggestions). The minimal
 #   theme has dark and light bundles built from config/theme/themes.
 #
-#   bg toggles the tone, apps toggles the GTK app theme, and the desktop
-#   session runs apply at login. All of them go through the same renderer, so
-#   no consumer can be left on a different palette.
+#   bg toggles the tone and mirrors it to GNOME's color-scheme, which the
+#   Control Center style toggle also drives back into the palette. apps
+#   toggles the GTK app theme, and the desktop session runs apply at login.
+#   All of them go through the same renderer, so no consumer can be left on a
+#   different palette.
 #
 #   ARGS is the subcommand and its arguments: bg takes light or dark, apps
 #   takes on or off, apply renders the active bundle and render re-renders the

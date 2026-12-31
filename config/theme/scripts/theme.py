@@ -11,8 +11,14 @@ update.
     theme.py bg light|dark
     theme.py render
     theme.py apps on|off
+
+GNOME Control Center's style toggle writes org.gnome.desktop.interface
+color-scheme. apply and bg mirror the active tone into that key, and the
+magi-theme-watch service calls sync_from_gnome() to turn Control Center
+changes back into a palette toggle.
 """
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -20,6 +26,8 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 HOME = Path.home()
@@ -33,8 +41,12 @@ CURRENT = PALETTES / "current.json"
 FLAGS = STATE / "magi" / "theme" / "flags.json"
 MANIFEST = STATE / "magi" / "theme" / "templates.json"
 APPLIED = STATE / "magi" / "theme" / "palette-applied"
+LOCK = STATE / "magi" / "theme" / "theme.lock"
 
 APPTHEME = SCRIPT_DIR / "apptheme.py"
+IFACE = "org.gnome.desktop.interface"
+SCHEMES = {"dark": "prefer-dark", "light": "default"}
+SCHEME_TONES = {"prefer-dark": "dark", "default": "light", "prefer-light": "light"}
 FOOT_THEME = CONFIG / "foot" / "theme.ini"
 NVIM_STATE = STATE / "minimal" / "minimal.json"
 INFO = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local" / "share") / "magi" / "info.json"
@@ -73,6 +85,61 @@ def write_json(path, data, atomic=True):
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text)
     tmp.replace(path)
+
+
+@contextmanager
+def theme_lock():
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with LOCK.open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def scheme_for(tone):
+    if tone not in SCHEMES:
+        raise ThemeError(f"unknown background: {tone} (use light or dark)")
+    return SCHEMES[tone]
+
+
+def tone_for_scheme(scheme):
+    return SCHEME_TONES.get(scheme)
+
+
+def gsettings_get(schema, key):
+    if shutil.which("gsettings") is None:
+        return ""
+    result = subprocess.run(
+        ["gsettings", "get", schema, key],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout.strip().strip("'")
+
+
+def gsettings_set(schema, key, value):
+    if shutil.which("gsettings") is None:
+        return
+    subprocess.run(
+        ["gsettings", "set", schema, key, value],
+        capture_output=True,
+        check=False,
+    )
+
+
+def set_color_scheme(tone, force=False):
+    if shutil.which("gsettings") is None:
+        return
+    scheme = scheme_for(tone)
+    current = gsettings_get(IFACE, "color-scheme")
+    if current == scheme:
+        if not force:
+            return
+        # GTK4 only re-reads its user CSS when the colour scheme changes.
+        other = SCHEMES["light"] if tone == "dark" else SCHEMES["dark"]
+        gsettings_set(IFACE, "color-scheme", other)
+        time.sleep(0.25)
+    gsettings_set(IFACE, "color-scheme", scheme)
 
 
 def read_flags():
@@ -426,7 +493,9 @@ def apply_appearance():
             )
 
 
-def apply():
+def _apply(update=None):
+    if update:
+        write_flags(update)
     flags = read_flags()
     path = ensure_bundle(flags)
     bundle = load_bundle(path)
@@ -434,11 +503,28 @@ def apply():
     changed = render_manifest(bundle)
     app_theme(bundle, bool(flags.get("appTheme")))
     apply_appearance()
+    set_color_scheme(flags["bg"])
     push_nvim(bundle)
     reload_foot()
     refresh_shells()
     refresh_opencode()
     return changed, bundle, flags
+
+
+def apply(update=None):
+    with theme_lock():
+        return _apply(update)
+
+
+def sync_from_gnome():
+    if shutil.which("gsettings") is None:
+        return False
+    with theme_lock():
+        tone = tone_for_scheme(gsettings_get(IFACE, "color-scheme"))
+        if tone is None or read_flags().get("bg") == tone:
+            return False
+        _apply({"bg": tone})
+        return True
 
 
 def cmd_apply(_args):
@@ -465,8 +551,7 @@ def cmd_bg(args):
     tone = args.tone or "dark"
     if tone not in ("light", "dark"):
         raise ThemeError(f"unknown background: {tone} (use light or dark)")
-    write_flags({"bg": tone})
-    changed, bundle, _ = apply()
+    changed, bundle, _ = apply({"bg": tone})
     for path in changed:
         print(f"rendered {path}")
     print(f"applied {bundle.get('key')}")
@@ -474,14 +559,18 @@ def cmd_bg(args):
 
 
 def cmd_apps(args):
-    flags = read_flags()
-    write_flags({"appTheme": args.mode == "on"})
-    bundle = (
-        load_bundle(CURRENT)
-        if CURRENT.is_file()
-        else load_bundle(ensure_bundle(flags))
-    )
-    app_theme(bundle, args.mode == "on")
+    enabled = args.mode == "on"
+    with theme_lock():
+        flags = read_flags()
+        write_flags({"appTheme": enabled})
+        bundle = (
+            load_bundle(CURRENT)
+            if CURRENT.is_file()
+            else load_bundle(ensure_bundle(flags))
+        )
+        changed = app_theme(bundle, enabled)
+        tone = bundle.get("tone") or flags["bg"]
+        set_color_scheme(tone, force=not enabled and changed)
     return 0
 
 

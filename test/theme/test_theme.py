@@ -210,6 +210,132 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         pipeline.FLAGS = original_flags
 
+    # GNOME's style toggle and the Magi tone share one mapping.
+    if pipeline.scheme_for("dark") != "prefer-dark":
+        fail("dark tone did not map to prefer-dark")
+    if pipeline.scheme_for("light") != "default":
+        fail("light tone did not map to default")
+    for scheme, tone in (
+        ("prefer-dark", "dark"),
+        ("default", "light"),
+        ("prefer-light", "light"),
+    ):
+        if pipeline.tone_for_scheme(scheme) != tone:
+            fail(f"scheme {scheme!r} did not map to {tone!r}")
+    if pipeline.tone_for_scheme("bogus") is not None:
+        fail("unknown GNOME scheme did not map to None")
+    try:
+        pipeline.scheme_for("bogus")
+    except pipeline.ThemeError:
+        pass
+    else:
+        fail("unknown tone did not raise")
+
+    # Control Center changes apply the palette only when they disagree with
+    # flags, and sync is a no-op for theme.py's own scheme writes.
+    original_lock = pipeline.LOCK
+    original_which = pipeline.shutil.which
+    original_get = pipeline.gsettings_get
+    original_read_flags = pipeline.read_flags
+    original_apply = pipeline._apply
+
+    applied = []
+    state = {"flags": {"bg": "dark"}, "scheme": "prefer-dark"}
+
+    def fake_which(name):
+        return "/usr/bin/gsettings" if name == "gsettings" else None
+
+    def fake_get(schema, key):
+        return state["scheme"]
+
+    def fake_read_flags():
+        return dict(state["flags"])
+
+    def fake_apply(update=None):
+        applied.append(update)
+        if update:
+            state["flags"].update(update)
+        return [], {"key": "minimal-dark"}, dict(state["flags"])
+
+    try:
+        pipeline.LOCK = out / "theme.lock"
+        pipeline.shutil.which = fake_which
+        pipeline.gsettings_get = fake_get
+        pipeline.read_flags = fake_read_flags
+        pipeline._apply = fake_apply
+
+        if pipeline.sync_from_gnome():
+            fail("matching GNOME scheme still re-applied the palette")
+        if applied:
+            fail("matching GNOME scheme called _apply")
+
+        state["scheme"] = "default"
+        if not pipeline.sync_from_gnome():
+            fail("light GNOME scheme did not sync")
+        if applied != [{"bg": "light"}]:
+            fail(f"light GNOME scheme applied {applied!r}")
+
+        applied.clear()
+        state["scheme"] = "prefer-light"
+        state["flags"] = {"bg": "dark"}
+        if not pipeline.sync_from_gnome():
+            fail("prefer-light GNOME scheme did not sync")
+        if applied != [{"bg": "light"}]:
+            fail(f"prefer-light GNOME scheme applied {applied!r}")
+
+        applied.clear()
+        state["scheme"] = "bogus"
+        if pipeline.sync_from_gnome() or applied:
+            fail("unknown GNOME scheme should be ignored")
+    finally:
+        pipeline.LOCK = original_lock
+        pipeline.shutil.which = original_which
+        pipeline.gsettings_get = original_get
+        pipeline.read_flags = original_read_flags
+        pipeline._apply = original_apply
+
+    # theme.py writes the canonical GNOME scheme and keeps the reload flip.
+    original_which = pipeline.shutil.which
+    original_get = pipeline.gsettings_get
+    original_set = pipeline.gsettings_set
+    original_sleep = pipeline.time.sleep
+    writes = []
+    current = {"value": "prefer-dark"}
+
+    def scheme_which(name):
+        return "/usr/bin/gsettings" if name == "gsettings" else None
+
+    def scheme_get(schema, key):
+        return current["value"]
+
+    def scheme_set(schema, key, value):
+        writes.append(value)
+        current["value"] = value
+
+    try:
+        pipeline.shutil.which = scheme_which
+        pipeline.gsettings_get = scheme_get
+        pipeline.gsettings_set = scheme_set
+        pipeline.time.sleep = lambda _seconds: None
+
+        pipeline.set_color_scheme("light")
+        if writes != ["default"]:
+            fail(f"light color-scheme wrote {writes!r}")
+
+        writes.clear()
+        pipeline.set_color_scheme("light")
+        if writes:
+            fail("unchanged color-scheme was rewritten")
+
+        pipeline.set_color_scheme("light", force=True)
+        if writes != ["prefer-dark", "default"]:
+            fail(f"forced light color-scheme wrote {writes!r}")
+    finally:
+        pipeline.shutil.which = original_which
+        pipeline.gsettings_get = original_get
+        pipeline.gsettings_set = original_set
+        pipeline.time.sleep = original_sleep
+
     # Unknown roles must fail loudly rather than reach a config file.
     if bundles:
         try:

@@ -64,7 +64,7 @@ def set_scheme(scheme, force):
     if gget("color-scheme") == scheme:
         if not force:
             return
-        gset("color-scheme", "prefer-light" if scheme == "prefer-dark" else "prefer-dark")
+        gset("color-scheme", "default" if scheme == "prefer-dark" else "prefer-dark")
         time.sleep(0.25)
     gset("color-scheme", scheme)
 
@@ -151,7 +151,7 @@ def base_theme(light):
 
 
 def enable_apps():
-    state = {"gtk-theme": gget("gtk-theme"), "color-scheme": gget("color-scheme"),
+    state = {"gtk-theme": gget("gtk-theme"),
              "backups": [], "flatpak": [], "notified": False}
     for d in [GTK4] + ([GTK3] if find_theme("adw-gtk3-dark") else []):
         css = d / "gtk.css"
@@ -210,12 +210,12 @@ def apply_apps(p):
             write_if_changed(THEMES / target / "gtk-4.0" / "gtk.css", f'@import url("../../{base}/gtk-4.0/gtk.css");\n')
             gset("gtk-theme", target)
             changed = True
-    set_scheme("prefer-light" if light else "prefer-dark", changed)
+    set_scheme("default" if light else "prefer-dark", changed)
     remind_backups()
 
 
 def disable_apps():
-    """Put the user's own GTK setup back; the stock light Linux default comes back dark to match the rice."""
+    """Put the user's own GTK setup back; theme.py owns color-scheme and reloads GTK4."""
     try:
         state = json.loads((STATE / "apptheme.json").read_text())
     except (OSError, ValueError):
@@ -234,8 +234,6 @@ def disable_apps():
     if theme in ("", "Adwaita", *MAGI_THEMES):
         theme = "adw-gtk3-dark" if find_theme("adw-gtk3-dark") else "Adwaita-dark"
     gset("gtk-theme", theme)
-    scheme = state.get("color-scheme", "")
-    set_scheme("prefer-dark" if scheme in ("", "default") else scheme, True)
     for name in MAGI_THEMES:
         shutil.rmtree(THEMES / name, ignore_errors=True)
     if state.get("flatpak"):

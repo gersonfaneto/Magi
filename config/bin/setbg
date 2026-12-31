@@ -9,8 +9,9 @@
 # DESCRIPTION:
 #   Picks the light or dark palette bundle and re-renders every consumer
 #   through theme.py: foot, highlight, tmux, fzf and the zsh shell (prompt,
-#   dircolors, syntax highlighting and autosuggestions). With no argument, the
-#   dark bundle is used.
+#   dircolors, syntax highlighting and autosuggestions). It also updates
+#   GNOME's style setting, so Control Center follows along. With no argument,
+#   the dark bundle is used.
 #
 # ARGUMENTS:
 #   * BG @arg-bg  'light' or 'dark'.

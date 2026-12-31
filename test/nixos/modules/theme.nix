@@ -81,6 +81,36 @@ in {
     };
   };
 
+  # Control Center only writes color-scheme, so a desktop user service watches
+  # that key and syncs it back into the Magi palette.
+  testThemeWatchesGnomeStyle = let
+    on = theme [{modules.desktop.enable = true;}];
+    svc = on.systemd.user.services.magi-theme-watch;
+  in {
+    expr = {
+      service = on.systemd.user.services ? magi-theme-watch;
+      target = svc.wantedBy or [];
+      after = svc.after or [];
+      command = hasInfix "theme/scripts/gnome_watch.py" svc.serviceConfig.ExecStart;
+      throughMagi = hasPrefix "${on.magi.bin} exec " svc.serviceConfig.ExecStart;
+      restart = svc.serviceConfig.Restart or null;
+      glib = any (p: (p.pname or "") == "glib") (svc.path or []);
+      schema = hasInfix "gsettings-desktop-schemas" (svc.environment.GSETTINGS_SCHEMA_DIR or "");
+      headless = presets.bare.systemd.user.services ? magi-theme-watch;
+    };
+    expected = {
+      service = true;
+      target = ["graphical-session.target"];
+      after = ["graphical-session.target" "magi-theme-apply.service"];
+      command = true;
+      throughMagi = true;
+      restart = "always";
+      glib = true;
+      schema = true;
+      headless = false;
+    };
+  };
+
   # The cursor and icon names the session exports come from the theme options.
   testCursorAndIconsReachTheSession = let
     c = presets.bare;
