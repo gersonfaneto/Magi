@@ -150,7 +150,7 @@ with builtins; {
 
     # Hibernation writes the session image to the swap partition. Without this
     # the kernel has no resume device to read it back from.
-    boot.resumeDevice = "/dev/disk/by-label/SWAP";
+    boot.resumeDevice = "/dev/disk/by-partlabel/SWAP";
 
     # Cap the battery charge for longevity. Always plugged in anyway.
     services.udev.extraRules = ''
@@ -158,6 +158,6 @@ with builtins; {
     '';
 
     # fileSystems and swapDevices come from ./disko.nix (via the disko
-    # module imported above), which mirrors the live layout.
+    # module imported above), which defines the disk layout.
   };
 }

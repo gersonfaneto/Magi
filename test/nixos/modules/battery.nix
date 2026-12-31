@@ -89,6 +89,6 @@ in {
 
   testMelchiorResumesFromSwap = {
     expr = presets.hosts.melchior.boot.resumeDevice;
-    expected = "/dev/disk/by-label/SWAP";
+    expected = "/dev/disk/by-partlabel/SWAP";
   };
 }

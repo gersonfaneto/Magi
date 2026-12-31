@@ -34,10 +34,16 @@ result kexec-booted to a login as the scaffolded host.
 ## Notes
 
 - Fresh hosts are fully disko-managed: don't hand-write `fileSystems` for
-  them. `melchior` included: its `disko.nix` mirrors the live disk (by-label
-  addressing, since the partitions were never GPT-named), so it reinstalls
-  through the normal disko flow. Only hosts that predate disko need
-  `install.zsh --no-disko` after partitioning by hand.
+  them. Custom `disko.nix` configs should follow disko conventions: leave
+  content `device` unset so disko addresses created partitions through
+  `/dev/disk/by-partlabel/...` (give partitions explicit `label`s for stable
+  names), and set filesystem labels with `extraArgs`, not `device`.
+  `install.zsh --disko-config FILE` copies a custom layout to
+  `hosts/NAME/disko.nix` when scaffolding a new host (relative imports then
+  resolve from `hosts/NAME/`). `melchior` included: its `disko.nix` follows
+  the same conventions, so it reinstalls through the normal disko flow. Only
+  hosts that predate disko need `install.zsh --no-disko` after partitioning
+  by hand.
 - The installer targets UEFI + `systemd-boot`. BIOS, LUKS, RAID, and other
   exotic layouts stay manual: partition by hand, write the host, re-run.
 - Secrets live in `hosts/<name>/secrets/secrets.nix` (agenix rules) and are

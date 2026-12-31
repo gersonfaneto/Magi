@@ -220,9 +220,9 @@ in {
     expected = true;
   };
 
-  # melchior's disk was never GPT-named, so its content blocks must address
-  # filesystems by label (which exists); disko's by-partlabel default would
-  # point at nodes that aren't there. Lock that property here.
+  # melchior follows disko conventions: partitions carry explicit GPT names
+  # and content blocks keep disko's default by-partlabel devices, so
+  # formatting never targets a filesystem label that does not exist yet.
   testMelchiorDiskoDevice = let
     mel = (import ../../hosts/melchior/disko.nix).disko.devices.disk.main;
   in {
@@ -230,19 +230,44 @@ in {
     expected = "/dev/nvme0n1";
   };
 
-  testMelchiorDiskoByLabel = let
+  testMelchiorDiskoPartitionLabels = let
     parts = (import ../../hosts/melchior/disko.nix).disko.devices.disk.main.content.partitions;
   in {
     expr = {
-      esp = parts.ESP.content.device;
-      swap = parts.swap.content.device;
-      root = parts.root.content.device;
+      esp = parts.ESP.label;
+      swap = parts.swap.label;
+      root = parts.root.label;
     };
     expected = {
-      esp = "/dev/disk/by-label/BOOT";
-      swap = "/dev/disk/by-label/SWAP";
-      root = "/dev/disk/by-label/NIXOS";
+      esp = "BOOT";
+      swap = "SWAP";
+      root = "NIXOS";
     };
+  };
+
+  testMelchiorDiskoContentDevicesDefault = let
+    parts = (import ../../hosts/melchior/disko.nix).disko.devices.disk.main.content.partitions;
+  in {
+    expr = {
+      esp = builtins.hasAttr "device" parts.ESP.content;
+      swap = builtins.hasAttr "device" parts.swap.content;
+      root = builtins.hasAttr "device" parts.root.content;
+    };
+    expected = {
+      esp = false;
+      swap = false;
+      root = false;
+    };
+  };
+
+  testMelchiorDiskoSwapLabel = let
+    parts = (import ../../hosts/melchior/disko.nix).disko.devices.disk.main.content.partitions;
+  in {
+    expr = parts.swap.content.extraArgs;
+    expected = [
+      "-L"
+      "SWAP"
+    ];
   };
 
   testMelchiorDiskoFormats = let

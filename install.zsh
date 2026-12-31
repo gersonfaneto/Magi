@@ -52,7 +52,9 @@
 #     Swap partition size for the default layout, e.g. 8G or 512M.
 #     Default: 8G.
 #   --disko-config FILE
-#     Use this disko config instead of the host's (or default) layout.
+#     Use this disko config instead of the host's (or default) layout. For a
+#     new host it is copied to hosts/NAME/disko.nix, so relative imports
+#     resolve from there.
 #   --no-disko
 #     Skip disko: partition and mount the target by hand first (for hosts
 #     whose disks disko doesn't manage).
@@ -305,7 +307,7 @@ accept-flake-config = true"
   fi
 
   ## 3. Disk
-  local disko_cfg=""
+  local disko_cfg="" custom_disko=0
   if (( $#o_nodisko )); then
     (( new_host )) && _diex 2 "--no-disko with a new host: scaffold needs disko; partition first, write the host, re-run"
     mountpoint -q "$root" \
@@ -314,6 +316,7 @@ accept-flake-config = true"
   elif [[ -n $disko_config ]]; then
     [[ -f $disko_config ]] || _diex 2 "--disko-config '$disko_config': no such file"
     disko_cfg="$disko_config"
+    custom_disko=1
   elif [[ -f $hostdir/disko.nix ]]; then
     [[ -n $disk ]] && _diex 2 "--disk with '$host': it pins its own disko.nix; edit that (or pass --disko-config)"
     (( $#o_swap )) && _diex 2 "--swap-size with '$host': it pins its own disko.nix; edit that (or pass --disko-config)"
@@ -388,10 +391,11 @@ accept-flake-config = true"
     print -r -- "  flake:    $flake"
     print -r -- "  checkout: $src"
     if [[ -n $disko_cfg ]]; then
-      if (( new_host )); then
+      if (( new_host )) && (( ! custom_disko )); then
         print -r -- "  disk:     $disk (wiped; ESP 1G + swap $swap + root)"
       else
         print -r -- "  disko:    $disko_cfg"
+        (( new_host )) && print -r -- "  copy to:  $hostdir/disko.nix"
         [[ -n $disk ]] && print -r -- "  disk:     $disk (wiped)"
       fi
       print -r -- ""
@@ -411,7 +415,13 @@ accept-flake-config = true"
   ## 6. Scaffold files (new hosts)
   if (( new_host )); then
     mkdir -p "$hostdir/secrets"
-    _render_disko > "$disko_cfg"
+    if (( custom_disko )); then
+      cp "$disko_config" "$hostdir/disko.nix" \
+        || _diex 1 "couldn't copy $disko_config to $hostdir/disko.nix"
+      disko_cfg="$hostdir/disko.nix"
+    else
+      _render_disko > "$disko_cfg"
+    fi
     _render_host > "$hostdir/default.nix"
     cp "$src/installer/secrets.nix" "$hostdir/secrets/secrets.nix"
     print -r -- "Wrote $hostdir/{default.nix,disko.nix,secrets/secrets.nix} (uncommitted)"
