@@ -1,0 +1,334 @@
+#!/usr/bin/env bash
+# sync-repos -- recreate or update the repository collection under ~/Work/Exploring
+#               with the exact same relative folder layout.
+#
+# ------------
+# Layout
+# ------------
+#   <owner>/<repo>/...                  top-level repositories
+#   protesilaos/dotfiles                (nested elpa repos are ignored)
+#
+# Usage:
+#   sync-repos [--manifest FILE] clone [TARGET_DIR]
+#       Clone all repos listed in the manifest into TARGET_DIR, creating the
+#       folder and its parents if needed (default: ~/Work/Exploring),
+#       preserving every repo's relative path.
+#   sync-repos [--manifest FILE] fetch [ROOT_DIR]
+#       Run `git fetch --all --prune` in every repo listed in the manifest that
+#       is already present under ROOT_DIR (default: ~/Work/Exploring).
+#   sync-repos [--manifest FILE] manifest [ROOT_DIR]
+#       Print a path<TAB>url manifest of the git repos found in ROOT_DIR
+#       (default: ~/Work/Exploring), for verifying the manifest.
+#   sync-repos [--manifest FILE] manifest --update [ROOT_DIR]
+#       Rebuild the manifest file from the git repos found in ROOT_DIR
+#       (default: ~/Work/Exploring).
+#   sync-repos --help
+#
+# Files:
+#   The manifest is a tab-separated <relative path><TAB><origin URL> list,
+#   stored separately from this script (default: config/sync-repos/manifest.tsv
+#   in the magi checkout, resolved relative to the script's real path).
+#   Override it with --manifest FILE or the SYNC_REPOS_MANIFEST env variable.
+#
+# Environment:
+#   SYNC_REPOS_MANIFEST=FILE  Manifest file to read/update (default as above).
+#   JOBS=4                    Parallel workers for clone/fetch (default: 4).
+#   REWRITE_SSH=1             When cloning, rewrite git@github.com:/git@gitlab.com: URLs
+#                             to https:// so no SSH key is needed.
+#   RECURSE_SUBMODULES=1      Clone/update git submodules too (7 repos have .gitmodules).
+#
+# Notes:
+#   - Re-running `clone` is safe: existing repos are fetched instead of re-cloned.
+#   - URLs whose host is dead/unreachable are reported and skipped; the rest proceed.
+#   - Nested repositories (a repo inside another repo, e.g. elpa packages under
+#     protesilaos/dotfiles) are not listed in the manifest.
+#   - `manifest --update` refuses to overwrite the manifest with an empty list.
+set -u
+
+JOBS="${JOBS:-4}"
+if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "JOBS must be a positive integer" >&2
+  exit 2
+fi
+
+SCRIPT_REAL="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s\n' "${BASH_SOURCE[0]}")"
+MANIFEST="${SYNC_REPOS_MANIFEST:-$(dirname "$SCRIPT_REAL")/../sync-repos/manifest.tsv}"
+
+usage() {
+  awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
+}
+
+die() { echo "error: $*" >&2; exit 2; }
+
+PATHS=()
+URLS=()
+load_manifest() {
+  [[ -r "$MANIFEST" ]] || die "cannot read manifest: $MANIFEST (run 'sync-repos manifest --update')"
+  local path url
+  while IFS=$'\t' read -r path url; do
+    [[ -z "$path" || "$path" == \#* ]] && continue
+    PATHS+=("$path")
+    URLS+=("$url")
+  done < "$MANIFEST"
+}
+
+rewrite_url() {
+  local url="$1"
+  if [[ "${REWRITE_SSH:-0}" == "1" ]]; then
+    case "$url" in
+      git@github.com:*)  url="https://github.com/${url#git@github.com:}" ;;
+      git@gitlab.com:*)  url="https://gitlab.com/${url#git@gitlab.com:}" ;;
+    esac
+  fi
+  printf '%s\n' "$url"
+}
+
+cleanup() {
+  [[ -n "${LOG_DIR:-}" && -d "${LOG_DIR:-}" ]] && rm -rf "$LOG_DIR"
+}
+trap cleanup EXIT
+
+# Run "cmd path url" for every "path<TAB>url" item, up to $JOBS in parallel.
+run_pool() {
+  local cmd="$1"; shift
+  local item path url
+  for item in "$@"; do
+    path="${item%%$'\t'*}"
+    url="${item#*$'\t'}"
+    while (( $(jobs -rp | wc -l) >= JOBS )); do
+      wait -n 2>/dev/null || true
+    done
+    "$cmd" "$path" "$url" &
+  done
+  wait
+}
+
+clone_repo() {
+  local rel="$1" raw_url="$2"
+  local url dest
+  url="$(rewrite_url "$raw_url")"
+  dest="$TARGET/$rel"
+
+  if [[ -d "$dest/.git" ]]; then
+    echo "== exists, fetching: $rel"
+    if ! git -C "$dest" fetch --all --prune --quiet; then
+      echo "!! fetch failed: $rel ($url)" >&2
+      printf '%s\t%s\n' "$rel" "$url" >> "$LOG_DIR/failed"
+      return 1
+    fi
+    if [[ "${RECURSE_SUBMODULES:-0}" == "1" && -f "$dest/.gitmodules" ]]; then
+      git -C "$dest" submodule update --init --recursive --quiet \
+        || echo "!! submodule update failed: $rel" >&2
+    fi
+    return 0
+  fi
+
+  if [[ -e "$dest" && -n "$(ls -A "$dest" 2>/dev/null)" ]]; then
+    echo "!! skip (exists, not a git repo): $rel -> $dest" >&2
+    printf '%s\t%s\n' "$rel" "$url" >> "$LOG_DIR/failed"
+    return 1
+  fi
+
+  mkdir -p "$(dirname "$dest")"
+  echo "== clone: $rel"
+  local -a args=(clone --quiet)
+  [[ "${RECURSE_SUBMODULES:-0}" == "1" ]] && args+=(--recurse-submodules)
+  if ! git "${args[@]}" "$url" "$dest"; then
+    echo "!! clone failed: $rel ($url)" >&2
+    printf '%s\t%s\n' "$rel" "$url" >> "$LOG_DIR/failed"
+    return 1
+  fi
+}
+
+is_nested() {
+  local p="$1" other
+  for other in "${PATHS[@]}"; do
+    [[ "$other" == "$p" ]] && continue
+    [[ "$p" == "$other/"* ]] && return 0
+  done
+  return 1
+}
+
+cmd_clone() {
+  TARGET="${1:-$HOME/Work/Exploring}"
+  mkdir -p "$TARGET" || die "cannot create target: $TARGET"
+  TARGET="$(cd "$TARGET" && pwd)" || die "cannot enter target: $TARGET"
+  LOG_DIR="$(mktemp -d)" || die "mktemp failed"
+
+  load_manifest
+  local -a top=() nested=()
+  local i
+  for i in "${!PATHS[@]}"; do
+    if is_nested "${PATHS[$i]}"; then
+      nested+=("${PATHS[$i]}"$'\t'"${URLS[$i]}")
+    else
+      top+=("${PATHS[$i]}"$'\t'"${URLS[$i]}")
+    fi
+  done
+
+  echo "Cloning ${#PATHS[@]} repositories into $TARGET (parents first, JOBS=$JOBS)"
+  (( ${#top[@]} )) && run_pool clone_repo "${top[@]}"
+  (( ${#nested[@]} )) && run_pool clone_repo "${nested[@]}"
+
+  local failed=0
+  [[ -s "$LOG_DIR/failed" ]] && failed=$(wc -l < "$LOG_DIR/failed")
+  echo
+  echo "Done. Cloned/fetched $(( ${#PATHS[@]} - failed )) / ${#PATHS[@]} repositories."
+  if (( failed > 0 )); then
+    echo "Failed or skipped ($failed):" >&2
+    sort -u "$LOG_DIR/failed" | sed 's/^/  /' >&2
+    return 1
+  fi
+}
+
+fetch_repo() {
+  local rel="$1"
+  local dest="$ROOT/$rel"
+  if [[ ! -d "$dest/.git" ]]; then
+    echo "missing: $rel -> $dest" >&2
+    printf '%s\n' "$rel" >> "$LOG_DIR/missing"
+    return 0
+  fi
+  echo "== fetch: $rel"
+  if ! git -C "$dest" fetch --all --prune --quiet; then
+    echo "!! fetch failed: $rel" >&2
+    printf '%s\n' "$rel" >> "$LOG_DIR/failed"
+    return 1
+  fi
+  if [[ "${RECURSE_SUBMODULES:-0}" == "1" && -f "$dest/.gitmodules" ]]; then
+    git -C "$dest" submodule update --init --recursive --quiet \
+      || echo "!! submodule update failed: $rel" >&2
+  fi
+}
+
+cmd_fetch() {
+  ROOT="${1:-$HOME/Work/Exploring}"
+  ROOT="$(cd "$ROOT" && pwd)" || die "cannot enter root: $ROOT"
+  LOG_DIR="$(mktemp -d)" || die "mktemp failed"
+
+  load_manifest
+  local -a items=()
+  local i
+  for i in "${!PATHS[@]}"; do
+    items+=("${PATHS[$i]}"$'\t'"${URLS[$i]}")
+  done
+
+  echo "Fetching ${#PATHS[@]} repositories under $ROOT (JOBS=$JOBS)"
+  run_pool fetch_repo "${items[@]}"
+
+  local failed=0 missing=0
+  [[ -s "$LOG_DIR/failed" ]] && failed=$(wc -l < "$LOG_DIR/failed")
+  [[ -s "$LOG_DIR/missing" ]] && missing=$(wc -l < "$LOG_DIR/missing")
+  echo
+  echo "Done. OK: $(( ${#PATHS[@]} - failed - missing )), missing: $missing, failed: $failed."
+  if (( missing > 0 )); then
+    echo "Repositories not present (run 'clone' to obtain them):" >&2
+    sort -u "$LOG_DIR/missing" | sed 's/^/  /' >&2
+  fi
+  if (( failed > 0 )); then
+    echo "Fetch failures:" >&2
+    sort -u "$LOG_DIR/failed" | sed 's/^/  /' >&2
+    return 1
+  fi
+}
+
+scan_repos() {
+  local root="$1"
+  (
+    cd "$root" || exit 1
+    find . -name .git -prune -print0 | while IFS= read -r -d '' g; do
+      local d="${g%/.git}"
+      d="${d#./}"
+      local url
+      url="$(git -C "$d" remote get-url origin 2>/dev/null)" || continue
+      [[ -n "$url" ]] && printf '%s\t%s\n' "$d" "$url"
+    done | awk -F'\t' '{p=$1; n=gsub("/","/",p); print n"\t"$0}' \
+         | sort -t$'\t' -k1,1n -k2,2 | cut -f2-
+  ) | awk -F'\t' '
+    {
+      lines[++n] = $0
+      paths[n] = $1
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        nested = 0
+        for (j = 1; j <= n; j++) {
+          if (j != i && index(paths[i], paths[j] "/") == 1) { nested = 1; break }
+        }
+        if (!nested) print lines[i]
+      }
+    }
+  '
+}
+
+cmd_manifest() {
+  local update=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -u|--update) update=1; shift ;;
+      --) shift; break ;;
+      -*) die "unknown manifest option: $1" ;;
+      *) break ;;
+    esac
+  done
+
+  local root="${1:-$HOME/Work/Exploring}"
+  root="$(cd "$root" && pwd)" || die "cannot enter root: $root"
+
+  if (( ! update )); then
+    scan_repos "$root"
+    return
+  fi
+
+  local dir tmp count
+  dir="$(dirname "$MANIFEST")"
+  mkdir -p "$dir" || die "cannot create manifest directory: $dir"
+  tmp="$(mktemp "$dir/.manifest.XXXXXX")" || die "mktemp failed"
+  if ! scan_repos "$root" > "$tmp"; then
+    rm -f "$tmp"
+    die "failed to scan root: $root"
+  fi
+  if [[ ! -s "$tmp" ]]; then
+    rm -f "$tmp"
+    die "no repositories found under $root; manifest not updated"
+  fi
+  count="$(awk 'END { print NR }' "$tmp")"
+  mv -f "$tmp" "$MANIFEST" || {
+    rm -f "$tmp"
+    die "cannot write manifest: $MANIFEST"
+  }
+  echo "Updated $MANIFEST ($count repositories)."
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -m|--manifest)
+      [[ $# -ge 2 ]] || die "--manifest requires a file"
+      MANIFEST="$2"
+      shift 2
+      ;;
+    --manifest=*)
+      MANIFEST="${1#*=}"
+      shift
+      ;;
+    -h|--help|help)
+      usage
+      exit 0
+      ;;
+    --)
+      shift
+      break
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+case "${1:-}" in
+  clone)    shift; cmd_clone "$@" ;;
+  fetch)    shift; cmd_fetch "$@" ;;
+  manifest) shift; cmd_manifest "$@" ;;
+  "")       usage; exit 2 ;;
+  *)        echo "unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

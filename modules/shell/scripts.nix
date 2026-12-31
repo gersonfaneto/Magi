@@ -52,6 +52,7 @@ let
     "setbg" # set the light/dark tone for the whole desktop
     "showcolors" # print the terminal's 16 colors
     "suggestbg" # print the bg suggested by sunrise/sunset (or the clock)
+    "sync-repos" # rebuild or update the ~/Work/Exploring repo collection
     "syncbg" # sync apps' bg with the system bg
     "testcolors"
     "tmx" # interactive tmux session/window switcher
