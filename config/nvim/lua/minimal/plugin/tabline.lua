@@ -2,18 +2,52 @@ local utils = require('minimal.utils')
 local tab_utils = require('minimal.utils.tab')
 
 ---@class minimal.tabline.opts : minimal.tab.opts
----@field padding? {left?:string,right?:string}
+---@field padding {left:string,right:string}
 ---@field ellipsis? string
 
 ---@class minimal.tabline
 local M = {}
 
+---@return minimal.tabline.opts
+local function default_opts()
+  return {
+    strip_extension = true,
+    parent_dir = true,
+    icons = true,
+    win_count = true,
+    modified = true,
+    icon_overrides = {},
+    padding = { left = ' ', right = ' ' },
+    ellipsis = nil,
+  }
+end
+
 ---@type minimal.tabline.opts
-M.opts = {
-  padding = { left = ' ', right = ' ' },
-}
+M.opts = default_opts()
 
 _G._tabline = M
+
+---Lazily load the optional nvim-web-devicons plugin through the pack manager
+---@return table?
+local function load_devicons()
+  local mod = package.loaded['nvim-web-devicons']
+  if mod then
+    return mod
+  end
+  local ok, spec = pcall(require, 'minimal.pack.specs.opt.nvim-web-devicons')
+  if not ok or type(spec) ~= 'table' then
+    return
+  end
+  local pack_ok, pack = pcall(require, 'minimal.utils.pack')
+  if not pack_ok then
+    return
+  end
+  pcall(pack.load, spec, pack.path(spec))
+  mod = package.loaded['nvim-web-devicons']
+  if type(mod) == 'table' then
+    return mod
+  end
+end
 
 ---Restore manual tab names saved in global variables
 ---@return nil
@@ -32,6 +66,34 @@ local function save_names()
   for tabnr, tabid in ipairs(vim.api.nvim_list_tabpages()) do
     vim.g['Tabname' .. tabnr] = tab_utils.manual_name(tabid)
   end
+end
+
+---Render a single tab with optional icon highlight and click region
+---@param info minimal.tab.info
+---@param text string shrunk or full tab text including padding
+---@param hl string tab highlight group
+---@param leftpad string
+---@return string
+local function render_tab(info, text, hl, leftpad)
+  local content = utils.stl.escape(text)
+  local icon = info.icon
+  if info.icon_hl and icon ~= '' then
+    local prefix = utils.stl.escape(leftpad .. icon)
+    if vim.startswith(content, prefix) then
+      content = utils.stl.escape(leftpad)
+        .. '%#'
+        .. info.icon_hl
+        .. '#'
+        .. utils.stl.escape(icon)
+        .. '%#'
+        .. hl
+        .. '#'
+        .. content:sub(#prefix + 1)
+    end
+  end
+  -- Notice that `%` characters in `content` are escaped to prevent unintended
+  -- tabline evaluation
+  return utils.stl.hl(string.format('%%%dT%s%%X', info.tabnr, content), hl)
 end
 
 setmetatable(M, {
@@ -88,11 +150,11 @@ setmetatable(M, {
 
     -- Colorize and add click response
     for tabnr, tabname in ipairs(tabnames) do
-      tabnames[tabnr] = utils.stl.hl(
-        -- Notice that we escape `%` characters in `tabname` to prevent
-        -- unintended tabline evaluation
-        string.format('%%%dT%s%%X', tabnr, utils.stl.escape(tabname)),
-        tabnr == tabnrcur and 'TabLineSel' or 'TabLine'
+      tabnames[tabnr] = render_tab(
+        infos[tabnr],
+        tabname,
+        tabnr == tabnrcur and 'TabLineSel' or 'TabLine',
+        leftpad
       )
     end
 
@@ -109,16 +171,16 @@ function M.rename(tabid, name)
 end
 
 ---Set up the tabline and its customization options
+---
+---Calling `setup()` again replaces the previous options with the defaults
+---merged with `opts`.
 ---@param opts minimal.tabline.opts?
 ---@return nil
 function M.setup(opts)
-  opts = opts or {}
-  M.opts = vim.tbl_deep_extend('force', M.opts, opts)
+  M.opts = vim.tbl_deep_extend('force', default_opts(), opts or {})
 
-  local tab_opts = vim.deepcopy(opts)
-  tab_opts.padding = nil
-  tab_opts.ellipsis = nil
-  tab_utils.setup(tab_opts)
+  tab_utils.set_devicons_loader(load_devicons)
+  tab_utils.configure(M.opts)
 
   if vim.g.loaded_tabline ~= nil then
     vim.cmd.redrawtabline()

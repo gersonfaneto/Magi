@@ -5,7 +5,6 @@ describe('[utils][tab]', function()
   local old_cwd ---@type string
   local old_has_nf ---@type boolean?
   local old_devicons ---@type table?
-  local old_opts ---@type minimal.tab.opts
 
   ---Write a file creating parent directories as needed
   ---@param relpath string
@@ -21,7 +20,6 @@ describe('[utils][tab]', function()
     old_cwd = vim.fn.getcwd()
     old_has_nf = vim.g.has_nf
     old_devicons = package.loaded['nvim-web-devicons']
-    old_opts = vim.deepcopy(tab.opts)
     root = vim.fn.tempname()
     vim.fn.mkdir(root, 'p')
     vim.cmd('silent! tabonly!')
@@ -34,7 +32,8 @@ describe('[utils][tab]', function()
   after_each(function()
     vim.g.has_nf = old_has_nf
     package.loaded['nvim-web-devicons'] = old_devicons
-    tab.opts = old_opts
+    tab.configure()
+    tab.set_devicons_loader(nil)
     vim.cmd('silent! tabonly!')
     vim.cmd('silent! only!')
     vim.cmd('silent! enew!')
@@ -59,6 +58,16 @@ describe('[utils][tab]', function()
     write_file('src/Makefile')
     vim.cmd.edit('src/Makefile')
     assert.are.same('src/Makefile', tab.info().name)
+  end)
+
+  it('strips compound extensions and keeps dotfiles intact', function()
+    write_file('pkg/archive.min.lua')
+    vim.cmd.edit('pkg/archive.min.lua')
+    assert.are.same('pkg/archive', tab.info().name)
+
+    write_file('src/.gitignore')
+    vim.cmd.edit('src/.gitignore')
+    assert.are.same('src/.gitignore', tab.info().name)
   end)
 
   it('uses the cwd basename for multi-window tabs', function()
@@ -177,15 +186,49 @@ describe('[utils][tab]', function()
     assert.are.same('src/main', info.name)
   end)
 
+  it('prefers the previous normal window while fzf has focus', function()
+    write_file('a.lua')
+    write_file('b.lua')
+    vim.cmd.edit('a.lua')
+    vim.cmd.vsplit('b.lua')
+    local b_win = vim.api.nvim_get_current_win()
+    vim.cmd('botright new')
+    vim.bo.filetype = 'fzf'
+
+    assert.are.same(
+      b_win,
+      tab.active_window(vim.api.nvim_get_current_tabpage())
+    )
+  end)
+
+  it('ignores fzf preview windows when resolving tab info', function()
+    write_file('src/main.lua')
+    vim.cmd.edit('src/main.lua')
+    local buf = vim.api.nvim_get_current_buf()
+    local preview_win = vim.api.nvim_open_win(buf, false, {
+      relative = 'editor',
+      row = 0,
+      col = 0,
+      width = 10,
+      height = 5,
+    })
+    vim.w[preview_win].fzf_lua_preview = true
+
+    local info = tab.info()
+    assert.are.same(1, info.win_count)
+    assert.are.same('file', info.kind)
+    assert.are.same('src/main', info.name)
+  end)
+
   it('configures auto naming through setup', function()
     write_file('src/main.lua')
     vim.cmd.edit('src/main.lua')
 
-    tab.setup({ strip_extension = false, parent_dir = false })
+    tab.configure({ strip_extension = false, parent_dir = false })
     local info = tab.info()
     assert.are.same('main.lua', info.name)
 
-    tab.setup({ strip_extension = true, parent_dir = false })
+    tab.configure({ strip_extension = true, parent_dir = false })
     assert.are.same('main', tab.info().name)
   end)
 
@@ -195,7 +238,7 @@ describe('[utils][tab]', function()
     vim.cmd.split()
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'changed' })
 
-    tab.setup({
+    tab.configure({
       icons = false,
       win_count = false,
       modified = false,
@@ -204,7 +247,7 @@ describe('[utils][tab]', function()
     assert.are.same('', info.icon)
     assert.are.same(info.name, tab.label(info))
 
-    tab.setup({
+    tab.configure({
       icons = true,
       win_count = true,
       modified = true,
@@ -225,10 +268,63 @@ describe('[utils][tab]', function()
   it('supports custom icons through setup', function()
     write_file('src/main.lua')
     vim.cmd.edit('src/main.lua')
-    tab.setup({ icon_overrides = { file = 'X' } })
+    tab.configure({ icon_overrides = { file = 'X' } })
     local info = tab.info()
     assert.are.same('X', info.icon)
     assert.are.same('X src/main', tab.label(info))
+  end)
+
+  it('resets omitted options on configure', function()
+    write_file('src/main.lua')
+    vim.cmd.edit('src/main.lua')
+    tab.configure({
+      strip_extension = false,
+      parent_dir = false,
+      icons = false,
+      icon_overrides = { file = 'X' },
+    })
+    assert.are.same('main.lua', tab.info().name)
+
+    tab.configure()
+    local info = tab.info()
+    assert.are.same('src/main', info.name)
+    assert.are.same('', info.icon)
+  end)
+
+  it('uses a configured devicons loader', function()
+    write_file('src/main.lua')
+    vim.g.has_nf = true
+    package.loaded['nvim-web-devicons'] = nil
+    local calls = 0
+    tab.set_devicons_loader(function()
+      calls = calls + 1
+      return {
+        get_icon = function(name)
+          if name == 'main.lua' then
+            return 'L', 'DevIconLua'
+          end
+        end,
+      }
+    end)
+    vim.cmd.edit('src/main.lua')
+
+    local info = tab.info()
+    assert.are.same('L', info.icon)
+    assert.are.same('DevIconLua', info.icon_hl)
+    assert.are.same(1, calls)
+  end)
+
+  it('resolves picker rename input without pinning auto names', function()
+    write_file('src/main.lua')
+    vim.cmd.edit('src/main.lua')
+
+    assert.is_nil(tab.resolve_rename(nil, nil))
+    assert.are.same('', tab.resolve_rename(nil, 'src/main'))
+    assert.are.same('Pinned', tab.resolve_rename(nil, ' Pinned '))
+
+    tab.set_name(nil, 'Pinned')
+    assert.are.same('Pinned', tab.resolve_rename(nil, 'Pinned'))
+    assert.are.same('Renamed', tab.resolve_rename(nil, 'Renamed'))
   end)
 
   it('moves tabs with wrap-around', function()

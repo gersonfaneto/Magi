@@ -25,21 +25,37 @@
 ---@class minimal.utils.tab
 local M = {}
 
----@type minimal.tab.opts
-M.opts = {
-  strip_extension = true,
-  parent_dir = true,
-  icons = true,
-  win_count = true,
-  modified = true,
-  icon_overrides = {},
-}
+---@return minimal.tab.opts
+local function default_opts()
+  return {
+    strip_extension = true,
+    parent_dir = true,
+    icons = true,
+    win_count = true,
+    modified = true,
+    icon_overrides = {},
+  }
+end
 
----Configure tab display options
----@param opts minimal.tab.opts?
+---@type minimal.tab.opts
+local opts = default_opts()
+
+---Configure shared tab display options
+---
+---This is internal, use `minimal.plugin.tabline.setup()` to customize tabs.
+---Each call starts from the default options, so omitted options are reset.
+---@param new_opts minimal.tab.opts?
 ---@return nil
-function M.setup(opts)
-  M.opts = vim.tbl_deep_extend('force', M.opts, opts or {})
+function M.configure(new_opts)
+  local merged = vim.tbl_deep_extend('force', default_opts(), new_opts or {})
+  opts = {
+    strip_extension = merged.strip_extension,
+    parent_dir = merged.parent_dir,
+    icons = merged.icons,
+    win_count = merged.win_count,
+    modified = merged.modified,
+    icon_overrides = merged.icon_overrides or {},
+  }
 end
 
 ---Check whether a tabpage is valid
@@ -77,6 +93,9 @@ end
 ---@param win integer
 ---@return boolean
 local function is_fzf_win(win)
+  if vim.w[win].fzf_lua_preview then
+    return true
+  end
   local buf = vim.api.nvim_win_get_buf(win)
   return vim.bo[buf].filetype == 'fzf'
 end
@@ -97,18 +116,44 @@ function M.windows(tab)
   return wins
 end
 
----Strip the last extension from a filename
+---Get the active normal window of a tabpage
+---
+---When fzf or a floating window has focus, prefer the previously focused
+---normal window of the tabpage, falling back to its first normal window.
+---@param tab integer
+---@return integer?
+function M.active_window(tab)
+  local wins = M.windows(tab)
+  if #wins == 0 then
+    return
+  end
+  local current = vim.api.nvim_tabpage_get_win(tab)
+  for _, win in ipairs(wins) do
+    if win == current then
+      return win
+    end
+  end
+  local tabnr = vim.api.nvim_tabpage_get_number(tab)
+  local prev_nr = vim.fn.tabpagewinnr(tabnr, '#')
+  if prev_nr and prev_nr > 0 then
+    local prev = vim.fn.win_getid(prev_nr, tabnr)
+    for _, win in ipairs(wins) do
+      if win == prev then
+        return win
+      end
+    end
+  end
+  return wins[1]
+end
+
+---Strip file extensions from a filename, keeping dotfiles intact
 ---@param name string
 ---@return string
 local function strip_extension(name)
-  if not M.opts.strip_extension then
+  if not opts.strip_extension then
     return name
   end
-  local stem = vim.fn.fnamemodify(name, ':r')
-  if not stem or stem == '' then
-    return name
-  end
-  return stem
+  return name:match('^([^%.]+)%.') or name
 end
 
 ---Resolve a display name for a normal file path as `parent/filename`
@@ -122,7 +167,7 @@ local function file_name(path)
   end
   local stem = strip_extension(base)
   local parent = parent_name(path)
-  if M.opts.parent_dir and parent then
+  if opts.parent_dir and parent then
     return parent .. '/' .. stem, parent
   end
   return stem, parent
@@ -234,8 +279,18 @@ local function buffer_name(buf, cwd)
   return 'Empty', nil, 'empty', nil
 end
 
+---@type (fun(): table?)|nil
+local devicons_loader = nil
 ---Whether loading nvim-web-devicons has been attempted
 local devicons_attempted = false
+
+---Set a lazy loader for the optional nvim-web-devicons module
+---@param loader (fun(): table?)?
+---@return nil
+function M.set_devicons_loader(loader)
+  devicons_loader = loader
+  devicons_attempted = false
+end
 
 ---Load nvim-web-devicons if it is available
 ---@return table?
@@ -247,20 +302,11 @@ local function get_devicons()
   if mod then
     return mod
   end
-  if devicons_attempted then
+  if devicons_attempted or not devicons_loader then
     return
   end
   devicons_attempted = true
-  local ok, spec = pcall(require, 'minimal.pack.specs.opt.nvim-web-devicons')
-  if not ok or type(spec) ~= 'table' then
-    return
-  end
-  local pack_ok, pack = pcall(require, 'minimal.utils.pack')
-  if not pack_ok then
-    return
-  end
-  pcall(pack.load, spec, pack.path(spec))
-  mod = package.loaded['nvim-web-devicons']
+  mod = devicons_loader()
   if type(mod) == 'table' then
     return mod
   end
@@ -272,10 +318,10 @@ end
 ---@return string icon
 ---@return string? icon_hl
 local function resolve_icon(kind, path)
-  if not M.opts.icons then
+  if not opts.icons then
     return '', nil
   end
-  local override = M.opts.icon_overrides[kind]
+  local override = opts.icon_overrides[kind]
   if type(override) == 'string' and override ~= '' then
     return vim.trim(override), nil
   end
@@ -359,6 +405,28 @@ function M.set_name(tab, name)
   vim.cmd.redrawtabline()
 end
 
+---Resolve the name to apply from a rename prompt input
+---
+---Confirming an unchanged auto name clears the manual override instead of
+---pinning the auto name as a manual name.
+---@param tab integer?
+---@param input string? input from the rename prompt, nil when cancelled
+---@return string? name nil on cancel, empty string to clear
+function M.resolve_rename(tab, input)
+  if input == nil then
+    return
+  end
+  tab = tab or vim.api.nvim_get_current_tabpage()
+  input = vim.trim(input)
+  if not M.manual_name(tab) then
+    local info = M.info(tab)
+    if info and input == info.name then
+      return ''
+    end
+  end
+  return input
+end
+
 ---Compute the auto name of a tabpage
 ---@param tab integer?
 ---@param tabnr integer?
@@ -395,12 +463,9 @@ function M.info(tab, tabnr)
   end
 
   local wins = M.windows(tab)
-  local current_win = vim.api.nvim_tabpage_get_win(tab)
-  local active_win = current_win
-  if is_fzf_win(current_win) and wins[1] then
-    active_win = wins[1]
-  end
-  local cwd = vim.fn.getcwd(active_win, tabnr)
+  local active_win = M.active_window(tab)
+  local cwd =
+    vim.fn.getcwd(active_win or vim.api.nvim_tabpage_get_win(tab), tabnr)
   local auto, detail, kind, icon_path, modified
 
   if #wins == 1 then
@@ -412,7 +477,9 @@ function M.info(tab, tabnr)
     auto = basename(cwd) or 'Empty'
     detail = parent_name(cwd)
     kind = 'directory'
-    modified = vim.bo[vim.api.nvim_win_get_buf(active_win)].modified
+    modified = active_win
+        and vim.bo[vim.api.nvim_win_get_buf(active_win)].modified
+      or false
   else
     auto = basename(cwd) or 'Empty'
     detail = parent_name(cwd)
@@ -485,14 +552,14 @@ end
 ---@return string
 function M.label(info)
   local parts = {}
-  if M.opts.icons and info.icon ~= '' then
+  if opts.icons and info.icon ~= '' then
     table.insert(parts, info.icon)
   end
   table.insert(parts, info.name)
-  if M.opts.win_count and info.win_count > 1 then
+  if opts.win_count and info.win_count > 1 then
     table.insert(parts, string.format('[%d]', info.win_count))
   end
-  if M.opts.modified and info.modified then
+  if opts.modified and info.modified then
     local marker = '*'
     if vim.g.has_nf then
       local icons = require('minimal.utils.static.icons')

@@ -1152,6 +1152,10 @@ return {
         )
       end
 
+      ---Create the fzf window `on_create` callback
+      ---@type fun(register?: boolean): fun()
+      local make_on_create
+
       ---Get selected tabpage from fzf selection
       ---@param selected string[]
       ---@return integer? tab
@@ -1198,12 +1202,14 @@ return {
       ---Rename selected tabpage
       ---@param selected string[]
       function actions.tab_rename(selected)
-        local tab = selected_tab(selected)
-        if not tab then
+        local tab, tabnr = selected_tab(selected)
+        if not tab or not tabnr then
           return
         end
-        local current = utils.tab.manual_name(tab) or ''
-        local name = fzf_utils.input('Tab name: ', current)
+        local info = utils.tab.info(tab, tabnr)
+        local current = info and info.name or utils.tab.name(tab)
+        local name =
+          utils.tab.resolve_rename(tab, fzf_utils.input('Tab name: ', current))
         if name == nil then
           return
         end
@@ -1265,10 +1271,7 @@ return {
           '',
         }
         local wins = utils.tab.windows(tab)
-        local active_win = vim.api.nvim_tabpage_get_win(tab)
-        if vim.bo[vim.api.nvim_win_get_buf(active_win)].filetype == 'fzf' then
-          active_win = wins[1]
-        end
+        local active_win = utils.tab.active_window(tab)
         for _, win in ipairs(wins) do
           local buf = vim.api.nvim_win_get_buf(win)
           local name = vim.api.nvim_buf_get_name(buf)
@@ -1296,9 +1299,17 @@ return {
           },
           actions = {
             ['enter'] = actions.tab_switch,
+            ['ctrl-r'] = actions.tab_rename,
             ['alt-r'] = actions.tab_rename,
             ['ctrl-x'] = actions.tab_close,
             ['ctrl-o'] = actions.tab_only,
+          },
+          winopts = {
+            -- Skip the terminal-mode `<C-r>` register-insert mapping so
+            -- `<C-r>` reaches fzf and triggers tab rename.
+            on_create = function()
+              make_on_create(false)()
+            end,
           },
           preview = tab_preview,
         }, opts or {})
@@ -1375,6 +1386,31 @@ return {
         utils.win.restore_views(_G._fzf_lua_win_views)
       end
 
+      ---@param register? boolean whether to bind `<C-r>` to insert a register
+      ---@return fun()
+      make_on_create = function(register)
+        register = register ~= false
+        return function()
+          if register then
+            vim.keymap.set(
+              't',
+              '<C-r>',
+              [['<C-\><C-N>"' . nr2char(getchar()) . 'pi']],
+              {
+                expr = true,
+                buffer = true,
+                desc = 'Insert contents in a register',
+              }
+            )
+          end
+          -- Sometimes windows will shift/change size after closing quickfix window
+          -- and reopening fzf, maybe related to https://github.com/neovim/neovim/issues/30955
+          if vim.g._fzf_qfclosed then
+            restore_win_heights_and_views()
+          end
+        end
+      end
+
       fzf.setup({
         -- Default profile 'default-title' disables prompt in favor of title
         -- on nvim >= 0.9, but a fzf windows with split layout cannot have titles
@@ -1423,23 +1459,7 @@ return {
               \ let w:winbar_no_attach = v:true |
               \ setlocal bt=nofile bh=wipe nobl noswf wfh
           ]],
-          on_create = function()
-            vim.keymap.set(
-              't',
-              '<C-r>',
-              [['<C-\><C-N>"' . nr2char(getchar()) . 'pi']],
-              {
-                expr = true,
-                buffer = true,
-                desc = 'Insert contents in a register',
-              }
-            )
-            -- Sometimes windows will shift/change size after closing quickfix window
-            -- and reopening fzf, maybe related to https://github.com/neovim/neovim/issues/30955
-            if vim.g._fzf_qfclosed then
-              restore_win_heights_and_views()
-            end
-          end,
+          on_create = make_on_create(),
           on_close = function()
             restore_global_opt('splitkeep')
             restore_global_opt('cmdheight')
