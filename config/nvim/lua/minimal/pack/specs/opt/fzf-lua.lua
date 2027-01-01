@@ -23,6 +23,7 @@ return {
       { lhs = '<Leader>`', opts = { desc = 'Find marks' } },
       { lhs = '<Leader>,', opts = { desc = 'Find buffers' } },
       { lhs = '<Leader>%', opts = { desc = 'Find tabpages' } },
+      { lhs = '<Tab>p', opts = { desc = 'Find tabpages' } },
       { lhs = '<Leader>/', opts = { desc = 'Grep' } },
       { lhs = '<Leader>?', opts = { desc = 'Find help files' } },
       { lhs = '<Leader>*', mode = { 'n', 'x' }, opts = { desc = 'Grep word under cursor' } },
@@ -1151,6 +1152,175 @@ return {
         )
       end
 
+      ---Get selected tabpage from fzf selection
+      ---@param selected string[]
+      ---@return integer? tab
+      ---@return integer? tabnr
+      local function selected_tab(selected)
+        local line = selected[1]
+        if not line then
+          return
+        end
+        local tabnr = tonumber(line:match('^(%d+)\t'))
+        if not tabnr then
+          return
+        end
+        local tab = vim.api.nvim_list_tabpages()[tabnr]
+        if not tab or not vim.api.nvim_tabpage_is_valid(tab) then
+          return
+        end
+        return tab, tabnr
+      end
+
+      ---Get buffer names of a tabpage for fuzzy searching
+      ---@param tab integer
+      ---@return string
+      local function tab_buffers_text(tab)
+        local names = {} ---@type string[]
+        for _, win in ipairs(utils.tab.windows(tab)) do
+          local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
+          if name ~= '' then
+            table.insert(names, vim.fn.fnamemodify(name, ':~:.'))
+          end
+        end
+        return table.concat(names, ' ')
+      end
+
+      ---Switch to selected tabpage
+      ---@param selected string[]
+      function actions.tab_switch(selected)
+        local tab = selected_tab(selected)
+        if tab then
+          vim.api.nvim_set_current_tabpage(tab)
+        end
+      end
+
+      ---Rename selected tabpage
+      ---@param selected string[]
+      function actions.tab_rename(selected)
+        local tab = selected_tab(selected)
+        if not tab then
+          return
+        end
+        local current = utils.tab.manual_name(tab) or ''
+        local name = fzf_utils.input('Tab name: ', current)
+        if name == nil then
+          return
+        end
+        utils.tab.set_name(tab, name)
+      end
+
+      ---Close selected tabpage
+      ---@param selected string[]
+      function actions.tab_close(selected)
+        local tab, tabnr = selected_tab(selected)
+        if not tab or not tabnr then
+          return
+        end
+        if #vim.api.nvim_list_tabpages() <= 1 then
+          return
+        end
+        if vim.api.nvim_get_current_tabpage() == tab then
+          pcall(vim.cmd.tabclose)
+        else
+          pcall(vim.cmd, string.format('%dtabclose', tabnr))
+        end
+      end
+
+      ---Close all tabpages except the selected one
+      ---@param selected string[]
+      function actions.tab_only(selected)
+        local tab = selected_tab(selected)
+        if not tab then
+          return
+        end
+        vim.api.nvim_set_current_tabpage(tab)
+        pcall(vim.cmd.tabonly)
+      end
+
+      core.ACTION_DEFINITIONS[actions.tab_switch] = { 'switch tab' }
+      core.ACTION_DEFINITIONS[actions.tab_rename] = { 'rename tab' }
+      core.ACTION_DEFINITIONS[actions.tab_close] = { 'close tab' }
+      core.ACTION_DEFINITIONS[actions.tab_only] = { 'close other tabs' }
+      config._action_to_helpstr[actions.tab_switch] = 'switch-tab'
+      config._action_to_helpstr[actions.tab_rename] = 'rename-tab'
+      config._action_to_helpstr[actions.tab_close] = 'close-tab'
+      config._action_to_helpstr[actions.tab_only] = 'close-other-tabs'
+
+      ---Preview a tabpage's windows and buffers
+      ---@param selected string[]
+      ---@return string
+      local function tab_preview(selected)
+        local tab, tabnr = selected_tab(selected)
+        if not tab or not tabnr then
+          return ''
+        end
+        local info = utils.tab.infos()[tabnr]
+        local lines = {
+          string.format('Tab %d: %s', tabnr, info and info.name or ''),
+          string.format(
+            'cwd: %s',
+            vim.fn.fnamemodify(vim.fn.getcwd(-1, tabnr), ':~')
+          ),
+          '',
+        }
+        local wins = utils.tab.windows(tab)
+        local active_win = vim.api.nvim_tabpage_get_win(tab)
+        if vim.bo[vim.api.nvim_win_get_buf(active_win)].filetype == 'fzf' then
+          active_win = wins[1]
+        end
+        for _, win in ipairs(wins) do
+          local buf = vim.api.nvim_win_get_buf(win)
+          local name = vim.api.nvim_buf_get_name(buf)
+          local display = name ~= '' and vim.fn.fnamemodify(name, ':~:.')
+            or '[No Name]'
+          local modified = vim.bo[buf].modified and ' *' or ''
+          local marker = win == active_win and '>' or ' '
+          table.insert(
+            lines,
+            string.format('%s %s%s', marker, display, modified)
+          )
+        end
+        return table.concat(lines, '\n')
+      end
+
+      ---Find and manage tabpages
+      ---@param opts table?
+      ---@diagnostic disable-next-line: inject-field
+      function fzf.tabs(opts)
+        opts = vim.tbl_deep_extend('force', {
+          prompt = 'Tabs> ',
+          fzf_opts = {
+            ['--delimiter'] = '\t',
+            ['--with-nth'] = '1,2,3',
+          },
+          actions = {
+            ['enter'] = actions.tab_switch,
+            ['alt-r'] = actions.tab_rename,
+            ['ctrl-x'] = actions.tab_close,
+            ['ctrl-o'] = actions.tab_only,
+          },
+          preview = tab_preview,
+        }, opts or {})
+
+        local contents = function(cb)
+          for tabnr, info in ipairs(utils.tab.infos()) do
+            cb(
+              string.format(
+                '%d\t%s\t%s\t%s',
+                tabnr,
+                utils.tab.label(info),
+                vim.fn.fnamemodify(info.cwd, ':~'),
+                tab_buffers_text(info.tab)
+              )
+            )
+          end
+          cb(nil)
+        end
+
+        return core.fzf_exec(contents, opts)
+      end
+
       ---Fuzzy complete cmdline command/search history
       ---@param opts table?
       ---@diagnostic disable-next-line: inject-field
@@ -1599,6 +1769,7 @@ return {
       vim.keymap.set('n', "<Leader>`", fzf.marks, { desc = 'Find marks' })
       vim.keymap.set('n', '<Leader>,', fzf.buffers, { desc = 'Find buffers' })
       vim.keymap.set('n', '<Leader>%', fzf.tabs, { desc = 'Find tabpages' })
+      vim.keymap.set('n', '<Tab>p', fzf.tabs, { desc = 'Find tabpages' })
       vim.keymap.set('n', '<Leader>/', fzf.live_grep, { desc = 'Grep' })
       vim.keymap.set('n', '<Leader>?', fzf.help_tags, { desc = 'Find help tags' })
       vim.keymap.set('n', '<Leader>*', fzf.grep_cword, { desc = 'Grep word under cursor' })

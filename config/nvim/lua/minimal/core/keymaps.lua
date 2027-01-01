@@ -150,14 +150,27 @@ load.on_events(
     map({ 'x', 'n' }, '<Tab>0', '<Cmd>tablast<CR>', { desc = 'Go to last tab' })
     -- stylua: ignore end
     map({ 'x', 'n' }, '<Tab>H', function()
-      vim.cmd('tabmove -' .. vim.v.count1)
-    end, { desc = 'Move tab left' })
+      require('minimal.utils.tab').move(-vim.v.count1)
+    end, { desc = 'Move tab left (wraps around)' })
     map({ 'x', 'n' }, '<Tab>L', function()
-      vim.cmd('tabmove +' .. vim.v.count1)
-    end, { desc = 'Move tab right' })
+      require('minimal.utils.tab').move(vim.v.count1)
+    end, { desc = 'Move tab right (wraps around)' })
     -- Open `:TabRename` cmdline so a name (and `[count]`, like `:tabnew`)
-    -- can be typed; visual mode pre-populates it with the selection
-    map('n', '<Tab>r', ':TabRename ', { desc = 'Rename tab' })
+    -- can be typed; visual mode pre-populates it with the selection and
+    -- normal mode pre-populates it with the current manual name, if any
+    map('n', '<Tab>r', function()
+      local tab = require('minimal.utils.tab')
+      local name = tab.manual_name() or ''
+      local keys = ':<C-u>TabRename ' .. vim.fn.fnameescape(name)
+      vim.api.nvim_feedkeys(
+        vim.api.nvim_replace_termcodes(keys, true, false, true),
+        'n',
+        false
+      )
+    end, { desc = 'Rename tab' })
+    map({ 'x', 'n' }, '<Tab>R', '<Cmd>TabRename<CR>', {
+      desc = 'Reset tab name to auto',
+    })
     map('x', '<Tab>r', function()
       local ok, region = pcall(
         vim.fn.getregion,
