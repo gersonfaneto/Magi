@@ -10,6 +10,8 @@
 }: let
   lua = evalConfig [{modules.dev.lua.enable = true;}];
   php = evalConfig [{modules.dev.php.enable = true;}];
+  commonLisp = evalConfig [{modules.dev.common-lisp.enable = true;}];
+  clSwank = lib.findFirst (p: (p.pname or "") == "cl-swank") null commonLisp.user.packages;
   # Forces the buildEnv path, so a bad extension name fails the eval.
   phpWithExtensions = evalConfig [
     {
@@ -45,5 +47,38 @@ in {
   testPhpPackagesEvaluate = {
     expr = lib.all (p: builtins.seq p.drvPath true) phpWithExtensions.user.packages;
     expected = true;
+  };
+
+  testCommonLispXdgFollowsDev = {
+    expr = commonLisp.modules.dev.common-lisp.xdg.enable;
+    expected = commonLisp.modules.dev.xdg.enable;
+  };
+
+  testCommonLispPackagesEvaluate = {
+    expr = lib.all (p: builtins.seq p.drvPath true) commonLisp.user.packages;
+    expected = true;
+  };
+
+  # SBCL reads the system rc, which redirects to the live config tree under
+  # XDG_CONFIG_HOME. ASDF must also see the packaged Swank source.
+  testCommonLispXdgConfig = {
+    expr = {
+      rc = commonLisp.home.configLink."sbcl/rc" or null;
+      swank =
+        commonLisp.home.configFile."common-lisp/source-registry.conf.d/10-swank.conf".text
+          or "";
+      systemRc = commonLisp.environment.etc.sbclrc.text or "";
+    };
+    expected = {
+      rc = commonLisp.magi.configDir + "/sbcl/rc";
+      swank = ''
+        (:tree "${clSwank}/share/slime/")
+      '';
+      systemRc = ''
+        (require :asdf)
+        (setf sb-ext:*userinit-pathname-function*
+              (lambda () (uiop:xdg-config-home #P"sbcl/rc")))
+      '';
+    };
   };
 }

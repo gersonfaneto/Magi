@@ -43,7 +43,7 @@ end
 ---Characters that should retrigger completion
 ---@return string[]
 function Source:get_trigger_characters() -- luacheck: no unused args
-  return { '/', '.', ':' }
+  return { '/', '.', ':', '-', '*', '+', '!', '?' }
 end
 
 ---Characters allowed in a qualified Clojure symbol, including Java package

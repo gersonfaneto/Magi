@@ -70,14 +70,15 @@ with builtins; {
       media.pdf.enable = true;
     };
     dev = {
-      # cc.enable = true;
-      # go.enable = true;
+      cc.enable = true;
+      go.enable = true;
       lua.enable = true;
       zig.enable = true;
       rust.enable = true;
       node.enable = true;
       java.enable = true;
       clojure.enable = true;
+      common-lisp.enable = true;
       haskell.enable = true;
       php = {
         enable = true;

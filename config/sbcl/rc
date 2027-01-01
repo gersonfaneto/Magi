@@ -1,0 +1,10 @@
+;;; Common Lisp user init for SBCL. Loaded from $XDG_CONFIG_HOME/sbcl/rc by
+;;; the /etc/sbclrc shim in modules/dev/common-lisp.nix.
+(require :asdf)
+
+;; Quicklisp is optional: quicklisp-bootstrap installs it into the XDG data
+;; directory, and the system stays usable with plain ASDF until then.
+(let ((setup (merge-pathnames #P"common-lisp/quicklisp/setup.lisp"
+                              (uiop:xdg-data-home))))
+  (when (probe-file setup)
+    (load setup)))
