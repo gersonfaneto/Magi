@@ -89,6 +89,8 @@ in {
           noto-fonts-color-emoji
           sox
           wl-clipboard
+          transmission_4
+          transmission_4-gtk
         ]
         ++ attrValues cfg.extensions;
 
