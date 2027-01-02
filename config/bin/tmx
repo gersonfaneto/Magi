@@ -4,11 +4,12 @@
 # Interactive tmux session/window switcher using fzf.
 #
 # Lists sessions and their windows, allows switching with Enter, renaming with
-# Ctrl-R, refreshing with Ctrl-U, and deleting sessions or windows with Ctrl-X.
-# Tab marks multiple entries for deletion, and Alt-u/Alt-d scroll the preview.
-# Type a non-existing session name to create and switch to it; the new session
-# starts in the directory resolved by zoxide for that name, falling back to the
-# current pane directory.
+# Ctrl-R, refreshing with Ctrl-U, deleting sessions or windows with Ctrl-X, and
+# toggling the header with Ctrl-/. Tab marks multiple entries for deletion;
+# Alt-u/Alt-d scroll the preview and Alt-w toggles preview wrapping. Type a
+# non-existing session name to create and switch to it; the new session starts
+# in the directory resolved by zoxide for that name, falling back to the current
+# pane directory.
 #
 # The current session and the last window of a session are protected from
 # deletion.
@@ -163,6 +164,8 @@ _tmx_list() {
 _tmx_preview_session() {
   local sid=$1 meta sname count wlabel state state_color windows line
   local index name cmd active panes marker label
+  local active_path=''
+  local -a rows=()
 
   meta=$(tmux display-message -p -t "$sid" \
     "#{session_name}${sep}#{session_windows}${sep}#{?session_attached,attached,detached}" 2>/dev/null)
@@ -177,6 +180,35 @@ _tmx_preview_session() {
   state_color=$dim
   [[ $state == attached ]] && state_color=$magenta
 
+  windows=$(tmux list-windows -t "$sid" \
+    -F "#{window_index}${sep}#{window_name}${sep}#{pane_current_command}${sep}#{window_active}${sep}#{window_panes}${sep}#{pane_current_path}" \
+    2>/dev/null)
+  if [[ -n $windows ]]; then
+    for line in "${(@f)windows}"; do
+      _tmx_split "$line"
+      index=${reply[1]}
+      name=${reply[2]}
+      cmd=${reply[3]}
+      active=${reply[4]}
+      panes=${reply[5]}
+
+      _tmx_clean "$name"
+      name=$REPLY
+      _tmx_clean "$cmd"
+      cmd=$REPLY
+
+      marker=' '
+      if [[ $active == 1 ]]; then
+        marker='*'
+        active_path=${reply[6]:-}
+      fi
+
+      label=" ${dim}${marker}${reset}${cyan}${index}${reset}: ${yellow}${name}${reset}  ${green}${cmd}${reset}"
+      [[ $panes != 1 ]] && label+=" ${dim}(${panes} panes)${reset}"
+      rows+=("$label")
+    done
+  fi
+
   wlabel=windows
   [[ $count == 1 ]] && wlabel=window
   printf '%s%s%s  %s%s %s%s  %s%s%s\n' \
@@ -184,39 +216,23 @@ _tmx_preview_session() {
     "$cyan" "$count" "$wlabel" "$reset" \
     "$state_color" "$state" "$reset"
 
-  windows=$(tmux list-windows -t "$sid" \
-    -F "#{window_index}${sep}#{window_name}${sep}#{pane_current_command}${sep}#{window_active}${sep}#{window_panes}" \
-    2>/dev/null)
-  [[ -n $windows ]] || return 0
+  if [[ -n $active_path ]]; then
+    printf '%sPath%s  %s\n' "$dim" "$reset" "$active_path"
+  else
+    print
+  fi
 
-  for line in "${(@f)windows}"; do
-    _tmx_split "$line"
-    index=${reply[1]}
-    name=${reply[2]}
-    cmd=${reply[3]}
-    active=${reply[4]}
-    panes=${reply[5]}
-
-    _tmx_clean "$name"
-    name=$REPLY
-    _tmx_clean "$cmd"
-    cmd=$REPLY
-
-    marker=' '
-    [[ $active == 1 ]] && marker='*'
-
-    label=" ${dim}${marker}${reset}${cyan}${index}${reset}: ${yellow}${name}${reset}  ${green}${cmd}${reset}"
-    [[ $panes != 1 ]] && label+=" ${dim}(${panes} panes)${reset}"
-    print -r -- "$label"
-  done
+  if (( $#rows )); then
+    print -r -- "${(F)rows}"
+  fi
 }
 
 _tmx_preview_window() {
-  local wid=$1 meta sname widx name cmd cwd panes zoomed
-  local zoom
+  local wid=$1 meta sname widx name cmd cwd panes zoomed paneidx
+  local zoom content
 
   meta=$(tmux display-message -p -t "$wid" \
-    "#{session_name}${sep}#{window_index}${sep}#{window_name}${sep}#{pane_current_command}${sep}#{pane_current_path}${sep}#{window_panes}${sep}#{window_zoomed_flag}" \
+    "#{session_name}${sep}#{window_index}${sep}#{window_name}${sep}#{pane_current_command}${sep}#{pane_current_path}${sep}#{window_panes}${sep}#{window_zoomed_flag}${sep}#{pane_index}" \
     2>/dev/null)
   [[ -n $meta ]] || return 0
   _tmx_split "$meta"
@@ -227,6 +243,7 @@ _tmx_preview_window() {
   cwd=${reply[5]}
   panes=${reply[6]}
   zoomed=${reply[7]}
+  paneidx=${reply[8]}
 
   _tmx_clean "$sname"
   sname=$REPLY
@@ -241,17 +258,20 @@ _tmx_preview_window() {
   printf '%s%s:%s%s  %s%s%s%s\n' \
     "$blue" "$sname" "$widx" "$reset" \
     "$yellow" "$name" "$reset" "$zoom"
-  printf '%s%s%s  %s%s%s\n' \
+  printf '%s%s%s  %s%s%s' \
     "$green" "$cmd" "$reset" \
     "$dim" "$cwd" "$reset"
-
-  if [[ $panes -gt 1 ]]; then
-    tmux list-panes -t "$wid" \
-      -F "  #{pane_index}: #{pane_current_command}#{?pane_active, (active),}  #{pane_current_path}" \
-      2>/dev/null
+  if [[ $panes != 1 ]]; then
+    printf '%s  (%s panes, active %s)%s' "$dim" "$panes" "$paneidx" "$reset"
   fi
+  printf '\n'
 
-  tmux capture-pane -epJ -t "$wid" 2>/dev/null
+  content=$(tmux capture-pane -epJ -t "$wid" -S -1000 -E - 2>/dev/null)
+  if [[ -n $content ]]; then
+    print -r -- "$content"
+  else
+    print -r -- "${dim}(no pane output)${reset}"
+  fi
 }
 
 _tmx_preview() {
@@ -518,7 +538,7 @@ _tmx_header() {
   local -a tokens lines
   local sep=' | '
 
-  tokens=('󰌑 Go' 'Tab Mark' '^R Rename' '^X Kill' 'M-u/d Scroll' '^U Update')
+  tokens=('󰌑 Go' 'Tab Mark' '^R Rename' '^X Kill' 'M-u/d Scroll' '^U Update' '^/ Header')
   (( width < 12 )) && width=12
 
   line=''
@@ -573,6 +593,7 @@ _tmx_menu() {
       --delimiter=$sep
       --with-nth=3
       --id-nth=1
+      --scrollbar='▐'
       --prompt='  '
       --ghost='Filter, or type a new session name'
       --list-label=' Sessions / Windows '
@@ -580,16 +601,16 @@ _tmx_menu() {
       --header-first
       --color='header:italic,hl:reverse:-1,hl+:reverse:-1'
       --preview="$self --preview {}"
-      --preview-window='right,50%,wrap,border-rounded,noinfo,<50(down,45%,wrap,border-rounded,noinfo)'
+      --preview-window='right,50%,wrap-word,border-rounded,noinfo,follow,~2,<50(down,45%,wrap-word,border-rounded,noinfo,follow,~2)'
       --preview-label=' Preview '
-      --bind="ctrl-u:reload-sync($self --list)"
-      --bind="ctrl-x:execute-silent($self --kill {+})+reload-sync($self --list)"
+      --bind="ctrl-u:reload-sync($self --list)+refresh-preview"
+      --bind="ctrl-x:execute-silent($self --kill {+})+reload-sync($self --list)+refresh-preview"
       --bind="ctrl-r:execute-silent($self --stage-rename ${(q)state_file} {})+abort"
       --bind='enter:accept-or-print-query'
       --bind='ctrl-/:toggle-header'
-      --bind='alt-u:preview-up'
-      --bind='alt-d:preview-down'
-      --bind='alt-w:toggle-preview-wrap'
+      --bind='alt-u:preview-half-page-up'
+      --bind='alt-d:preview-half-page-down'
+      --bind='alt-w:toggle-preview-wrap-word'
     )
 
     if [[ -n ${TMUX:-} ]]; then
