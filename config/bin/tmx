@@ -5,8 +5,12 @@
 #
 # Lists sessions and their windows, allows switching with Enter, refreshing
 # with Ctrl-R, deleting windows with Ctrl-X, and deleting sessions with
-# Ctrl-D. Type a non-existing session name to create and switch to it; the
-# new session starts in the directory resolved by zoxide for that name.
+# Ctrl-D. Tab marks multiple entries for deletion. Type a non-existing session
+# name to create and switch to it; the new session starts in the directory
+# resolved by zoxide for that name, falling back to the current pane directory.
+#
+# The current session and the last window of a session are protected from
+# deletion.
 
 # tmux's run-shell doesn't inherit the interactive shell's exports, so load the
 # rendered fzf palette here as well.
@@ -28,116 +32,174 @@ if [[ ! -x $script_path ]]; then
   script_path=$(whence -p tmx)
 fi
 
-_tmx_parse() {
-  local line=$1 rest
-
-  reply=()
-  reply+=("${line%%${sep}*}")
-  rest=${line#*${sep}}
-  reply+=("${rest%%${sep}*}")
-  rest=${rest#*${sep}}
-  reply+=("${rest%%${sep}*}")
-  rest=${rest#*${sep}}
-  reply+=("${rest%%${sep}*}")
-  reply+=("${rest#*${sep}}")
+# Split a record into reply[1..7]:
+#   1 key (stable fzf identity), 2 kind (s/w), 3 display label,
+#   4 session id, 5 session name, 6 window id, 7 window index.
+_tmx_split() {
+  reply=("${(@ps:$sep:)1}")
 }
 
-_tmx_list_windows() {
-  local session=$1 windows line rest
-  local index name cmd active id marker label
+# Strip characters that would break the record format from display strings.
+_tmx_clean() {
+  REPLY=${1//$'\n'/ }
+  REPLY=${REPLY//$'\t'/ }
+  REPLY=${REPLY//$'\r'/ }
+  REPLY=${REPLY//${sep}/ }
+}
 
-  windows=$(tmux list-windows -t "$session" \
-    -F "#{window_index}${sep}#{window_name}${sep}#{pane_current_command}${sep}#{window_active}${sep}#{window_id}" \
-    2>/dev/null)
-  [[ -n $windows ]] || return 0
+_tmx_error() {
+  local msg=${1//$'\n'/ }
 
-  for line in "${(@f)windows}"; do
-    index=${line%%${sep}*}
-    rest=${line#*${sep}}
-    name=${rest%%${sep}*}
-    rest=${rest#*${sep}}
-    cmd=${rest%%${sep}*}
-    rest=${rest#*${sep}}
-    active=${rest%%${sep}*}
-    id=${rest#*${sep}}
+  msg=${msg:-tmux command failed}
+  if [[ -n ${TMUX:-} ]]; then
+    tmux display-message -d 4000 -- "tmx: ${msg}" 2>/dev/null
+  else
+    print -u2 -- "tmx: ${msg}"
+  fi
+}
 
-    name=${name//$'\n'/ }
-    name=${name//$'\t'/ }
-    name=${name//${sep}/ }
-    cmd=${cmd//$'\n'/ }
-    cmd=${cmd//$'\t'/ }
-    cmd=${cmd//${sep}/ }
+_tmx_tmux() {
+  local out
 
-    marker=' '
-    [[ $active == 1 ]] && marker='*'
+  if ! out=$(tmux "$@" 2>&1); then
+    _tmx_error "${out:-tmux $1 failed}"
+    return 1
+  fi
+}
 
-    label="  ${dim}${marker}${reset}${cyan}${index}${reset}: ${yellow}${name}${reset}  ${green}${cmd}${reset}"
-    print -r -- "w${sep}${label}${sep}${session}${sep}${index}${sep}${id}"
-  done
+_tmx_current_session_id() {
+  [[ -n ${TMUX:-} ]] || return 0
+
+  if [[ -n ${TMUX_PANE:-} ]]; then
+    tmux display-message -p -t "$TMUX_PANE" '#{session_id}' 2>/dev/null
+  else
+    tmux display-message -p '#{session_id}' 2>/dev/null
+  fi
 }
 
 _tmx_list() {
-  local current_session sessions line rest
-  local session count attached label display_session
+  local current_sid sessions windows line
+  local sid sname count wlabel attached display_session label marker
+  local wid widx wname wcmd wactive
+  local -a current_sessions other_sessions
+  local -A session_name_by_id win_rows
 
-  current_session=$(tmux display-message -p '#{session_name}' 2>/dev/null)
+  current_sid=$(_tmx_current_session_id)
 
-  sessions=$(tmux list-sessions \
-    -F "#{session_name}${sep}#{session_windows}${sep}#{?session_attached,attached,detached}" \
+  sessions=$(tmux list-sessions -O activity -r \
+    -F "#{session_id}${sep}#{session_name}${sep}#{session_windows}${sep}#{?session_attached,attached,detached}" \
     2>/dev/null)
   [[ -n $sessions ]] || return 0
 
   for line in "${(@f)sessions}"; do
-    session=${line%%${sep}*}
-    rest=${line#*${sep}}
-    count=${rest%%${sep}*}
-    attached=${rest#*${sep}}
+    _tmx_split "$line"
+    sid=${reply[1]}
+    sname=${reply[2]}
+    _tmx_clean "$sname"
+    session_name_by_id[$sid]=$REPLY
+    if [[ -n $current_sid && $sid == $current_sid ]]; then
+      current_sessions+=("$line")
+    else
+      other_sessions+=("$line")
+    fi
+  done
 
-    display_session=${session//$'\n'/ }
-    display_session=${display_session//$'\t'/ }
-    display_session=${display_session//${sep}/ }
+  windows=$(tmux list-windows -a \
+    -F "#{session_id}${sep}#{window_id}${sep}#{window_index}${sep}#{window_name}${sep}#{pane_current_command}${sep}#{window_active}" \
+    2>/dev/null)
+  if [[ -n $windows ]]; then
+    for line in "${(@f)windows}"; do
+      _tmx_split "$line"
+      sid=${reply[1]}
+      wid=${reply[2]}
+      widx=${reply[3]}
+      wname=${reply[4]}
+      wcmd=${reply[5]}
+      wactive=${reply[6]}
 
-    label="${blue}${display_session}${reset} ${cyan}${count} windows${reset}"
-    [[ $session == $current_session ]] && label+=" ${yellow}(current)${reset}"
+      _tmx_clean "$wname"
+      wname=$REPLY
+      _tmx_clean "$wcmd"
+      wcmd=$REPLY
+
+      marker=' '
+      [[ $wactive == 1 ]] && marker='*'
+
+      label="  ${dim}${marker}${reset}${cyan}${widx}${reset}: ${yellow}${wname}${reset}  ${green}${wcmd}${reset}"
+      win_rows[$sid]+="w${wid}${sep}w${sep}${label}${sep}${sid}${sep}${session_name_by_id[$sid]:-}${sep}${wid}${sep}${widx}"$'\n'
+    done
+  fi
+
+  for line in "${current_sessions[@]}" "${other_sessions[@]}"; do
+    _tmx_split "$line"
+    sid=${reply[1]}
+    sname=${reply[2]}
+    count=${reply[3]}
+    attached=${reply[4]}
+
+    _tmx_clean "$sname"
+    display_session=$REPLY
+
+    wlabel=windows
+    [[ $count == 1 ]] && wlabel=window
+    label="${blue}${display_session}${reset} ${cyan}${count} ${wlabel}${reset}"
+    if [[ -n $current_sid && $sid == $current_sid ]]; then
+      label+=" ${yellow}(current)${reset}"
+    fi
     if [[ $attached == attached ]]; then
       label+=" ${magenta}(attached)${reset}"
     else
       label+=" ${dim}(detached)${reset}"
     fi
 
-    print -r -- "s${sep}${label}${sep}${session}${sep}${sep}"
-    _tmx_list_windows "$session"
+    print -r -- "s${sid}${sep}s${sep}${label}${sep}${sid}${sep}${display_session}${sep}${sep}"
+    if [[ -n ${win_rows[$sid]:-} ]]; then
+      print -rn -- "${win_rows[$sid]}"
+    fi
   done
 }
 
 _tmx_preview_session() {
-  local session=$1 meta count state windows line rest
+  local sid=$1 meta sname count wlabel state state_color windows line
   local index name cmd active panes marker label
 
-  meta=$(tmux display-message -p -t "$session" \
-    "#{session_windows}${sep}#{?session_attached,attached,detached}" 2>/dev/null)
-  count=${meta%%${sep}*}
-  state=${meta#*${sep}}
+  meta=$(tmux display-message -p -t "$sid" \
+    "#{session_name}${sep}#{session_windows}${sep}#{?session_attached,attached,detached}" 2>/dev/null)
+  [[ -n $meta ]] || return 0
+  _tmx_split "$meta"
+  sname=${reply[1]}
+  count=${reply[2]}
+  state=${reply[3]}
+  _tmx_clean "$sname"
+  sname=$REPLY
 
-  printf '%s%s%s  %s%s windows%s  %s%s%s\n' \
-    "$blue" "$session" "$reset" \
-    "$cyan" "$count" "$reset" \
-    "$magenta" "$state" "$reset"
+  state_color=$dim
+  [[ $state == attached ]] && state_color=$magenta
 
-  windows=$(tmux list-windows -t "$session" \
+  wlabel=windows
+  [[ $count == 1 ]] && wlabel=window
+  printf '%s%s%s  %s%s %s%s  %s%s%s\n' \
+    "$blue" "$sname" "$reset" \
+    "$cyan" "$count" "$wlabel" "$reset" \
+    "$state_color" "$state" "$reset"
+
+  windows=$(tmux list-windows -t "$sid" \
     -F "#{window_index}${sep}#{window_name}${sep}#{pane_current_command}${sep}#{window_active}${sep}#{window_panes}" \
     2>/dev/null)
   [[ -n $windows ]] || return 0
 
   for line in "${(@f)windows}"; do
-    index=${line%%${sep}*}
-    rest=${line#*${sep}}
-    name=${rest%%${sep}*}
-    rest=${rest#*${sep}}
-    cmd=${rest%%${sep}*}
-    rest=${rest#*${sep}}
-    active=${rest%%${sep}*}
-    panes=${rest#*${sep}}
+    _tmx_split "$line"
+    index=${reply[1]}
+    name=${reply[2]}
+    cmd=${reply[3]}
+    active=${reply[4]}
+    panes=${reply[5]}
+
+    _tmx_clean "$name"
+    name=$REPLY
+    _tmx_clean "$cmd"
+    cmd=$REPLY
 
     marker=' '
     [[ $active == 1 ]] && marker='*'
@@ -149,123 +211,190 @@ _tmx_preview_session() {
 }
 
 _tmx_preview_window() {
-  local session=$1 index=$2 id=$3 meta name cmd cwd panes zoomed rest zoom
+  local wid=$1 meta sname widx name cmd cwd panes zoomed
+  local zoom
 
-  meta=$(tmux display-message -p -t "$id" \
-    "#{window_name}${sep}#{pane_current_command}${sep}#{pane_current_path}${sep}#{window_panes}#{sep}#{window_zoomed_flag}" \
+  meta=$(tmux display-message -p -t "$wid" \
+    "#{session_name}${sep}#{window_index}${sep}#{window_name}${sep}#{pane_current_command}${sep}#{pane_current_path}${sep}#{window_panes}${sep}#{window_zoomed_flag}" \
     2>/dev/null)
-  name=${meta%%${sep}*}
-  rest=${meta#*${sep}}
-  cmd=${rest%%${sep}*}
-  rest=${rest#*${sep}}
-  cwd=${rest%%${sep}*}
-  rest=${rest#*${sep}}
-  panes=${rest%%${sep}*}
-  zoomed=${rest#*${sep}}
+  [[ -n $meta ]] || return 0
+  _tmx_split "$meta"
+  sname=${reply[1]}
+  widx=${reply[2]}
+  name=${reply[3]}
+  cmd=${reply[4]}
+  cwd=${reply[5]}
+  panes=${reply[6]}
+  zoomed=${reply[7]}
+
+  _tmx_clean "$sname"
+  sname=$REPLY
+  _tmx_clean "$name"
+  name=$REPLY
+  _tmx_clean "$cmd"
+  cmd=$REPLY
 
   zoom=''
   [[ $zoomed == 1 ]] && zoom=' (zoomed)'
 
   printf '%s%s:%s%s  %s%s%s%s\n' \
-    "$blue" "$session" "$index" "$reset" \
+    "$blue" "$sname" "$widx" "$reset" \
     "$yellow" "$name" "$reset" "$zoom"
   printf '%s%s%s  %s%s%s\n' \
     "$green" "$cmd" "$reset" \
     "$dim" "$cwd" "$reset"
 
   if [[ $panes -gt 1 ]]; then
-    tmux list-panes -t "$id" \
+    tmux list-panes -t "$wid" \
       -F "  #{pane_index}: #{pane_current_command}#{?pane_active, (active),}  #{pane_current_path}" \
       2>/dev/null
   fi
 
-  tmux capture-pane -ep -t "$id" -S -40 2>/dev/null
+  tmux capture-pane -ep -t "$wid" 2>/dev/null
 }
 
 _tmx_preview() {
-  local line=$1
+  _tmx_split "${1:-}"
 
-  _tmx_parse "$line"
-  case ${reply[1]} in
+  case ${reply[2]:-} in
     s)
-      _tmx_preview_session "${reply[3]}"
+      _tmx_preview_session "${reply[4]:-}"
       ;;
     w)
-      _tmx_preview_window "${reply[3]}" "${reply[4]}" "${reply[5]}"
+      _tmx_preview_window "${reply[6]:-}"
       ;;
   esac
 }
 
 _tmx_switch_session() {
-  local session=$1
+  local sid=$1 out
 
-  if [[ -n $TMUX ]]; then
-    tmux switch-client -t "$session" 2>&1
+  if [[ -n ${TMUX:-} ]]; then
+    if ! out=$(tmux switch-client -t "$sid" 2>&1); then
+      _tmx_error "${out:-failed to switch session}"
+    fi
   else
-    tmux attach-session -t "$session" 2>&1
+    tmux attach-session -t "$sid"
   fi
 }
 
 _tmx_switch() {
-  local line=$1
+  _tmx_split "$1"
+  local sid=${reply[4]:-} wid=${reply[6]:-}
 
-  _tmx_parse "$line"
-  case ${reply[1]} in
+  case ${reply[2]:-} in
     s)
-      _tmx_switch_session "${reply[3]}"
+      _tmx_switch_session "$sid"
       ;;
     w)
-      if [[ -n $TMUX ]]; then
-        tmux switch-client -t "${reply[3]}:${reply[4]}" 2>&1
-      else
-        tmux select-window -t "${reply[5]}" 2>/dev/null
-        _tmx_switch_session "${reply[3]}"
-      fi
+      _tmx_tmux select-window -t "$wid" || return
+      _tmx_switch_session "$sid"
       ;;
   esac
+}
+
+_tmx_kill_window() {
+  local sid=$1 sname=$2 wid=$3 widx=$4 count out
+
+  count=$(tmux display-message -p -t "$wid" '#{session_windows}' 2>/dev/null)
+  if [[ $count == 1 ]]; then
+    _tmx_error "refusing to kill the last window of session '${sname}'"
+    return 1
+  fi
+
+  if ! out=$(tmux kill-window -t "$wid" 2>&1); then
+    _tmx_error "${out:-failed to kill window ${sname}:${widx}}"
+    return 1
+  fi
+}
+
+_tmx_kill_session() {
+  local sid=$1 sname=$2 current_sid out
+
+  current_sid=$(_tmx_current_session_id)
+  if [[ -n $current_sid && $sid == $current_sid ]]; then
+    _tmx_error "refusing to kill the current session '${sname}'"
+    return 1
+  fi
+
+  if ! out=$(tmux kill-session -t "$sid" 2>&1); then
+    _tmx_error "${out:-failed to kill session '${sname}'}"
+    return 1
+  fi
 }
 
 _tmx_kill() {
   local want=$1 line
   shift
+  (( $# )) || return 0
 
   for line in "$@"; do
-    _tmx_parse "$line"
-    [[ ${reply[1]} == "$want" ]] || continue
+    _tmx_split "$line"
+    [[ ${reply[2]:-} == "$want" ]] || continue
     if [[ $want == w ]]; then
-      tmux kill-window -t "${reply[5]}" 2>/dev/null
+      _tmx_kill_window "${reply[4]:-}" "${reply[5]:-}" "${reply[6]:-}" "${reply[7]:-}"
     else
-      tmux kill-session -t "${reply[3]}" 2>/dev/null
+      _tmx_kill_session "${reply[4]:-}" "${reply[5]:-}"
     fi
   done
 }
 
 _tmx_create_session() {
-  local name=$1 dir
+  local name=$1 dir sid sname line sessions
   local -a dir_arg
 
-  if tmux has-session -t "$name" 2>/dev/null; then
-    _tmx_switch_session "$name"
-    return
+  name=${name#"${name%%[![:space:]]*}"}
+  name=${name%"${name##*[![:space:]]}"}
+  if [[ -z $name ]]; then
+    _tmx_error "empty session name"
+    return 1
+  fi
+  if [[ $name == *[[:cntrl:]]* ]]; then
+    _tmx_error "invalid control character in session name"
+    return 1
   fi
 
+  sessions=$(tmux list-sessions -F "#{session_id}${sep}#{session_name}" 2>/dev/null)
+  if [[ -n $sessions ]]; then
+    for line in "${(@f)sessions}"; do
+      sid=${line%%${sep}*}
+      sname=${line#*${sep}}
+      if [[ $sname == "$name" ]]; then
+        _tmx_switch_session "$sid"
+        return
+      fi
+    done
+  fi
+
+  dir=''
   if (( $+commands[zoxide] )); then
-    dir=$(zoxide query -- "$name" 2>/dev/null) || dir=""
-    [[ -n $dir ]] && dir_arg=(-c "$dir")
+    dir=$(zoxide query -- "$name" 2>/dev/null) || dir=''
   fi
+  if [[ -z $dir || ! -d $dir ]]; then
+    if [[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]]; then
+      dir=$(tmux display-message -p -t "$TMUX_PANE" '#{pane_current_path}' 2>/dev/null)
+    fi
+  fi
+  if [[ -z $dir || ! -d $dir ]]; then
+    dir=${PWD:-$HOME}
+  fi
+  [[ -d $dir ]] && dir_arg=(-c "$dir")
 
-  if [[ -n $TMUX ]]; then
-    tmux new-session -d -s "$name" "${dir_arg[@]}" 2>&1
-    tmux switch-client -t "$name" 2>&1
+  if [[ -n ${TMUX:-} ]]; then
+    if ! sid=$(tmux new-session -d -P -F '#{session_id}' -s "$name" "${dir_arg[@]}" 2>&1); then
+      _tmx_error "${sid:-failed to create session '${name}'}"
+      return 1
+    fi
+    _tmx_switch_session "$sid"
   else
-    tmux new-session -s "$name" "${dir_arg[@]}" 2>&1
+    tmux new-session -s "$name" "${dir_arg[@]}"
   fi
 }
 
 _tmx_popup_size() {
   local entries=$1 columns=${COLUMNS:-80} rows=${LINES:-24} dims
 
-  if [[ -n $TMUX ]]; then
+  if [[ -n ${TMUX:-} ]]; then
     dims=$(tmux list-clients -F '#{client_width} #{client_height}' 2>/dev/null)
     [[ -n $dims ]] && dims=${dims%%$'\n'*}
     if [[ -z $dims ]]; then
@@ -285,13 +414,13 @@ _tmx_popup_size() {
     function min(a, b) { return a < b ? a : b }
     function max(a, b) { return a > b ? a : b }
     {
-      label = $2
+      label = $3
       gsub(/\033\[[0-9;]*m/, "", label)
       width = max(width, length(label))
     }
     END {
-      width = min(columns, max(120, min(width + 10, int(columns * 0.9))))
-      height = min(rows, max(30, min(NR + 8, int(rows * 0.85))))
+      width = min(columns, max(120, min(width * 2 + 16, int(columns * 0.9))))
+      height = min(rows, max(28, min(NR + 10, int(rows * 0.85))))
       printf "%d,%d", width, height
     }'
 }
@@ -305,27 +434,32 @@ _tmx_menu() {
 
   fzf_args=(
     --ansi
-    --reverse
+    --style=full
+    --layout=reverse
+    --multi
+    --highlight-line
     --delimiter=$sep
-    --with-nth=2
+    --with-nth=3
+    --id-nth=1
     --prompt='  '
-    --header='󰌑 : Go | ^X:  Window | ^D:  Session | ^R: Update'
+    --ghost='Filter, or type a new session name'
+    --list-label=' Sessions / Windows '
+    --header='󰌑 Go | ^R Reload | Tab Mark | ^X Win | ^D Sess'
     --header-first
-    --border=rounded
     --color='header:italic,hl:reverse:-1,hl+:reverse:-1'
     --preview="$self --preview {}"
-    --preview-window='right:50%:nowrap'
-    --preview-border=rounded
+    --preview-window='right,50%,wrap,border-rounded,<45(down,45%,wrap,border-rounded)'
     --preview-label=' Preview '
-    --bind="ctrl-r:reload($self --list)"
-    --bind="ctrl-x:execute($self --kill-windows {+})+reload($self --list)"
-    --bind="ctrl-d:execute($self --kill-sessions {+})+reload($self --list)"
+    --bind="ctrl-r:reload-sync($self --list)"
+    --bind="ctrl-x:execute-silent($self --kill-windows {+})+reload-sync($self --list)"
+    --bind="ctrl-d:execute-silent($self --kill-sessions {+})+reload-sync($self --list)"
     --bind='enter:accept-or-print-query'
-    --bind='start:hide-header,ctrl-/:toggle-header'
+    --bind='ctrl-/:toggle-header'
+    --bind='alt-w:toggle-preview-wrap'
   )
 
-  if [[ -n $TMUX ]]; then
-    fzf_args+=(--tmux "center,$(_tmx_popup_size "$entries")")
+  if [[ -n ${TMUX:-} ]]; then
+    fzf_args+=(--popup "center,$(_tmx_popup_size "$entries")")
   fi
 
   if [[ -n $entries ]]; then
