@@ -4,7 +4,7 @@
 # Interactive tmux session/window switcher using fzf.
 #
 # Lists sessions and their windows, allows switching with Enter, renaming with
-# Ctrl-R, refreshing with F5, and deleting sessions or windows with Ctrl-X.
+# Ctrl-R, refreshing with Ctrl-U, and deleting sessions or windows with Ctrl-X.
 # Tab marks multiple entries for deletion, and Alt-u/Alt-d scroll the preview.
 # Type a non-existing session name to create and switch to it; the new session
 # starts in the directory resolved by zoxide for that name, falling back to the
@@ -518,7 +518,7 @@ _tmx_header() {
   local -a tokens lines
   local sep=' | '
 
-  tokens=('󰌑 Go' '^R Rename' '^X Kill' 'Tab Mark' 'M-u/d Scroll' 'F5 Reload' '^/ Header')
+  tokens=('󰌑 Go' 'Tab Mark' '^R Rename' '^X Kill' 'M-u/d Scroll' '^U Update')
   (( width < 12 )) && width=12
 
   line=''
@@ -582,7 +582,7 @@ _tmx_menu() {
       --preview="$self --preview {}"
       --preview-window='right,50%,wrap,border-rounded,noinfo,<50(down,45%,wrap,border-rounded,noinfo)'
       --preview-label=' Preview '
-      --bind="f5:reload-sync($self --list)"
+      --bind="ctrl-u:reload-sync($self --list)"
       --bind="ctrl-x:execute-silent($self --kill {+})+reload-sync($self --list)"
       --bind="ctrl-r:execute-silent($self --stage-rename ${(q)state_file} {})+abort"
       --bind='enter:accept-or-print-query'
