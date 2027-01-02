@@ -3,11 +3,12 @@
 #
 # Interactive tmux session/window switcher using fzf.
 #
-# Lists sessions and their windows, allows switching with Enter, refreshing
-# with Ctrl-R, deleting windows with Ctrl-X, and deleting sessions with
-# Ctrl-D. Tab marks multiple entries for deletion. Type a non-existing session
-# name to create and switch to it; the new session starts in the directory
-# resolved by zoxide for that name, falling back to the current pane directory.
+# Lists sessions and their windows, allows switching with Enter, renaming with
+# Ctrl-R, refreshing with F5, and deleting sessions or windows with Ctrl-X.
+# Tab marks multiple entries for deletion, and Alt-u/Alt-d scroll the preview.
+# Type a non-existing session name to create and switch to it; the new session
+# starts in the directory resolved by zoxide for that name, falling back to the
+# current pane directory.
 #
 # The current session and the last window of a session are protected from
 # deletion.
@@ -250,7 +251,7 @@ _tmx_preview_window() {
       2>/dev/null
   fi
 
-  tmux capture-pane -ep -t "$wid" 2>/dev/null
+  tmux capture-pane -epJ -t "$wid" 2>/dev/null
 }
 
 _tmx_preview() {
@@ -324,19 +325,106 @@ _tmx_kill_session() {
 }
 
 _tmx_kill() {
-  local want=$1 line
-  shift
-  (( $# )) || return 0
+  local line sid sname wid widx
+  local -a session_lines=() window_lines=()
+  local -A killed_sessions=()
 
   for line in "$@"; do
     _tmx_split "$line"
-    [[ ${reply[2]:-} == "$want" ]] || continue
-    if [[ $want == w ]]; then
-      _tmx_kill_window "${reply[4]:-}" "${reply[5]:-}" "${reply[6]:-}" "${reply[7]:-}"
-    else
-      _tmx_kill_session "${reply[4]:-}" "${reply[5]:-}"
+    case ${reply[2]:-} in
+      s) session_lines+=("$line") ;;
+      w) window_lines+=("$line") ;;
+    esac
+  done
+
+  for line in "${session_lines[@]}"; do
+    _tmx_split "$line"
+    sid=${reply[4]:-}
+    sname=${reply[5]:-}
+    if _tmx_kill_session "$sid" "$sname"; then
+      killed_sessions[$sid]=1
     fi
   done
+
+  for line in "${window_lines[@]}"; do
+    _tmx_split "$line"
+    sid=${reply[4]:-}
+    sname=${reply[5]:-}
+    wid=${reply[6]:-}
+    widx=${reply[7]:-}
+    [[ -n ${killed_sessions[$sid]:-} ]] && continue
+    _tmx_kill_window "$sid" "$sname" "$wid" "$widx"
+  done
+}
+
+_tmx_stage_rename() {
+  local state_file=$1 record=$2
+
+  print -r -- "$record" > "$state_file"
+}
+
+_tmx_rename_target() {
+  local record=$1 kind sid wid old new rc prompt
+  local -a prompt_args=()
+
+  _tmx_split "$record"
+  kind=${reply[2]:-}
+  sid=${reply[4]:-}
+  wid=${reply[6]:-}
+
+  case $kind in
+    s)
+      old=$(tmux display-message -p -t "$sid" '#{session_name}' 2>/dev/null)
+      prompt='Rename session: '
+      ;;
+    w)
+      old=$(tmux display-message -p -t "$wid" '#{window_name}' 2>/dev/null)
+      prompt='Rename window: '
+      ;;
+    *) return 0 ;;
+  esac
+
+  if [[ -z $old ]]; then
+    _tmx_error "target no longer exists"
+    return 1
+  fi
+
+  prompt_args=(
+    --print-query
+    --query="$old"
+    --prompt="$prompt"
+    --no-info
+    --layout=reverse
+    --bind='enter:accept-or-print-query'
+  )
+  if [[ -n ${TMUX:-} ]]; then
+    prompt_args+=(--popup 'center,60%,7')
+  else
+    prompt_args+=(--height=4)
+  fi
+
+  new=$(fzf "${prompt_args[@]}" </dev/null)
+  rc=$?
+  (( rc == 0 )) || return 0
+  new=${new%%$'\n'*}
+  new=${new#"${new%%[![:space:]]*}"}
+  new=${new%"${new##*[![:space:]]}"}
+
+  if [[ -z $new ]]; then
+    _tmx_error "empty name"
+    return 1
+  fi
+  if [[ $new == *[[:cntrl:]]* ]]; then
+    _tmx_error "invalid control character in name"
+    return 1
+  fi
+  [[ $new == "$old" ]] && return 0
+
+  if [[ $kind == s ]]; then
+    _tmx_tmux rename-session -t "$sid" "$new" || return
+  else
+    _tmx_tmux rename-window -t "$wid" "$new" || return
+  fi
 }
 
 _tmx_create_session() {
@@ -419,64 +507,121 @@ _tmx_popup_size() {
       width = max(width, length(label))
     }
     END {
-      width = min(columns, max(120, min(width * 2 + 16, int(columns * 0.9))))
+      width = min(columns, max(120, max(width * 2 + 16, int(columns * 0.9))))
       height = min(rows, max(28, min(NR + 10, int(rows * 0.85))))
       printf "%d,%d", width, height
     }'
 }
 
+_tmx_header() {
+  local width=$1 token line
+  local -a tokens lines
+  local sep=' | '
+
+  tokens=('󰌑 Go' '^R Rename' '^X Kill' 'Tab Mark' 'M-u/d Scroll' 'F5 Reload' '^/ Header')
+  (( width < 12 )) && width=12
+
+  line=''
+  for token in "${tokens[@]}"; do
+    if [[ -z $line ]]; then
+      line=$token
+    elif (( ${#line} + ${#sep} + ${#token} <= width )); then
+      line+="${sep}${token}"
+    else
+      lines+=("$line")
+      line=$token
+    fi
+  done
+  if [[ -n $line ]]; then
+    lines+=("$line")
+  fi
+  REPLY=${(F)lines}
+}
+
 _tmx_menu() {
-  local entries result rc self first
+  local entries result rc self first state_file record
+  local popup_size='' content_width list_width header
   local -a fzf_args
 
-  entries=$(_tmx_list)
+  state_file=$(mktemp "${TMPDIR:-/tmp}/tmx.XXXXXX")
   self=${(q)script_path}
 
-  fzf_args=(
-    --ansi
-    --style=full
-    --layout=reverse
-    --multi
-    --highlight-line
-    --delimiter=$sep
-    --with-nth=3
-    --id-nth=1
-    --prompt='  '
-    --ghost='Filter, or type a new session name'
-    --list-label=' Sessions / Windows '
-    --header='󰌑 Go | ^R Reload | Tab Mark | ^X Win | ^D Sess'
-    --header-first
-    --color='header:italic,hl:reverse:-1,hl+:reverse:-1'
-    --preview="$self --preview {}"
-    --preview-window='right,50%,wrap,border-rounded,<45(down,45%,wrap,border-rounded)'
-    --preview-label=' Preview '
-    --bind="ctrl-r:reload-sync($self --list)"
-    --bind="ctrl-x:execute-silent($self --kill-windows {+})+reload-sync($self --list)"
-    --bind="ctrl-d:execute-silent($self --kill-sessions {+})+reload-sync($self --list)"
-    --bind='enter:accept-or-print-query'
-    --bind='ctrl-/:toggle-header'
-    --bind='alt-w:toggle-preview-wrap'
-  )
+  while true; do
+    entries=$(_tmx_list)
+    : >| "$state_file"
 
-  if [[ -n ${TMUX:-} ]]; then
-    fzf_args+=(--popup "center,$(_tmx_popup_size "$entries")")
-  fi
+    if [[ -n ${TMUX:-} ]]; then
+      popup_size=$(_tmx_popup_size "$entries")
+      content_width=$((${popup_size%%,*} - 4))
+    else
+      content_width=${COLUMNS:-80}
+    fi
+    if (( content_width / 2 < 50 )); then
+      list_width=$((content_width - 10))
+    else
+      list_width=$((content_width / 2 - 10))
+    fi
+    _tmx_header "$list_width"
+    header=$REPLY
 
-  if [[ -n $entries ]]; then
-    result=$(print -r -- "$entries" | fzf "${fzf_args[@]}")
-  else
-    result=$(fzf "${fzf_args[@]}" </dev/null)
-  fi
-  rc=$?
+    fzf_args=(
+      --ansi
+      --style=full
+      --layout=reverse
+      --multi
+      --highlight-line
+      --delimiter=$sep
+      --with-nth=3
+      --id-nth=1
+      --prompt='  '
+      --ghost='Filter, or type a new session name'
+      --list-label=' Sessions / Windows '
+      --header="$header"
+      --header-first
+      --color='header:italic,hl:reverse:-1,hl+:reverse:-1'
+      --preview="$self --preview {}"
+      --preview-window='right,50%,wrap,border-rounded,noinfo,<50(down,45%,wrap,border-rounded,noinfo)'
+      --preview-label=' Preview '
+      --bind="f5:reload-sync($self --list)"
+      --bind="ctrl-x:execute-silent($self --kill {+})+reload-sync($self --list)"
+      --bind="ctrl-r:execute-silent($self --stage-rename ${(q)state_file} {})+abort"
+      --bind='enter:accept-or-print-query'
+      --bind='ctrl-/:toggle-header'
+      --bind='alt-u:preview-up'
+      --bind='alt-d:preview-down'
+      --bind='alt-w:toggle-preview-wrap'
+    )
 
-  (( rc == 0 )) || return 0
+    if [[ -n ${TMUX:-} ]]; then
+      fzf_args+=(--popup "center,$popup_size")
+    fi
 
-  first=${result%%$'\n'*}
-  if [[ $first == *${sep}* ]]; then
-    _tmx_switch "$first"
-  elif [[ -n $first ]]; then
-    _tmx_create_session "$first"
-  fi
+    if [[ -n $entries ]]; then
+      result=$(print -r -- "$entries" | fzf "${fzf_args[@]}")
+    else
+      result=$(fzf "${fzf_args[@]}" </dev/null)
+    fi
+    rc=$?
+
+    if [[ -s $state_file ]]; then
+      record=$(<"$state_file")
+      : >| "$state_file"
+      _tmx_rename_target "$record"
+      continue
+    fi
+
+    (( rc == 0 )) || break
+
+    first=${result%%$'\n'*}
+    if [[ $first == *${sep}* ]]; then
+      _tmx_switch "$first"
+    elif [[ -n $first ]]; then
+      _tmx_create_session "$first"
+    fi
+    break
+  done
+
+  rm -f -- "$state_file"
 }
 
 case ${1:-} in
@@ -488,14 +633,14 @@ case ${1:-} in
     _tmx_preview "${2:-}"
     exit 0
     ;;
-  --kill-windows)
+  --kill)
     shift
-    _tmx_kill w "$@"
+    _tmx_kill "$@"
     exit 0
     ;;
-  --kill-sessions)
+  --stage-rename)
     shift
-    _tmx_kill s "$@"
+    _tmx_stage_rename "${1:-}" "${2:-}"
     exit 0
     ;;
 esac
