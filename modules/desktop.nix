@@ -174,9 +174,13 @@ in {
                 }
                 // workspaceBindings;
 
-              # IBus also claims Super+space by default; leave it to Vicinae.
-              "org/freedesktop/ibus/general/hotkey" = {
+              # IBus also claims Super+space and Super+period by default;
+              # leave those shortcuts to Vicinae.
+              "desktop/ibus/general/hotkey" = {
                 triggers = mkEmptyArray type.string;
+              };
+              "desktop/ibus/panel/emoji" = {
+                hotkey = mkEmptyArray type.string;
               };
 
               "org/gnome/settings-daemon/plugins/media-keys" = {

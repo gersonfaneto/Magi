@@ -151,9 +151,15 @@ in {
     };
   };
 
-  testIbusDoesNotGrabSuperSpace = {
-    expr = arrayEmpty "org/freedesktop/ibus/general/hotkey" "triggers";
-    expected = true;
+  testIbusDoesNotGrabVicinaeShortcuts = {
+    expr = {
+      triggers = arrayEmpty "desktop/ibus/general/hotkey" "triggers";
+      emoji = arrayEmpty "desktop/ibus/panel/emoji" "hotkey";
+    };
+    expected = {
+      triggers = true;
+      emoji = true;
+    };
   };
 
   testGnomeDoesNotGrabAltEscape = {

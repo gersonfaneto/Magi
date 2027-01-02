@@ -69,6 +69,36 @@ in {
         binding = "<Super>space";
       };
 
+      modules.desktop.keybindings.vicinae-emoji = {
+        name = "Vicinae [Emoji]";
+        command = "${configured}/bin/vicinae deeplink vicinae://launch/core/search-emojis";
+        binding = "<Super>period";
+      };
+
+      modules.desktop.keybindings.vicinae-clipboard = {
+        name = "Vicinae [Clipboard]";
+        command = "${configured}/bin/vicinae deeplink vicinae://launch/clipboard/history";
+        binding = "<Super>c";
+      };
+
+      modules.desktop.keybindings.vicinae-power = {
+        name = "Vicinae [Power]";
+        command = "${configured}/bin/vicinae deeplink vicinae://launch/power";
+        binding = "<Super>escape";
+      };
+
+      # Mutter reserves Super+Escape for restoring shortcuts after an
+      # application grabs the keyboard. Release it to the power menu.
+      programs.dconf.profiles.user.databases = [
+        {
+          settings = {
+            "org/gnome/mutter/wayland/keybindings" = {
+              restore-shortcuts = gvariant.mkEmptyArray gvariant.type.string;
+            };
+          };
+        }
+      ];
+
       # The companion extension provides window and clipboard APIs and makes
       # the launcher float above GNOME Shell like a layer-shell app.
       modules.desktop.extensions."vicinae@dagimg-dot" = self.packages.vicinae-gnome-extension;

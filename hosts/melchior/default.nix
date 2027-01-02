@@ -51,7 +51,7 @@ with builtins; {
       flatpak = {
         enable = true;
         ensure = [
-          "org.kde.okular"
+          # "com.bitwarden.desktop"
         ];
       };
       steam.enable = true;
